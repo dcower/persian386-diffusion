@@ -314,31 +314,32 @@ self.onmessage = async (e) => {
       const dv = new DataView(buf);
       const binVer = dv.getUint32(8, true);
 
+      let wasmReady = false;
       try {
-        if (!wasmMod) {
-          const wRes = await fetch('persian386.wasm?v=3');
-          if (wRes.ok) {
-            const wBuf = await wRes.arrayBuffer();
-            wasmMod = await WebAssembly.compile(wBuf);
+        if (!wasmEx) {
+          if (!wasmMod) {
+            const wRes = await fetch('persian386.wasm?v=3');
+            if (wRes.ok) {
+              const wBuf = await wRes.arrayBuffer();
+              wasmMod = await WebAssembly.compile(wBuf);
+            }
+          }
+          if (wasmMod) {
+            const instance = await WebAssembly.instantiate(wasmMod);
+            wasmEx = instance.exports;
           }
         }
-        if (wasmMod) {
-          const instance = await WebAssembly.instantiate(wasmMod);
-          const ex = instance.exports;
-          const ptr = ex.wasm_get_bin_buf();
-          new Uint8Array(ex.memory.buffer, ptr, modelBytes).set(new Uint8Array(buf));
-          if (ex.wasm_init_model(modelBytes) === 0) {
-            wasmEx = ex;
-          } else {
-            wasmEx = null;
-          }
+        if (wasmEx) {
+          const ptr = wasmEx.wasm_get_bin_buf();
+          new Uint8Array(wasmEx.memory.buffer, ptr, modelBytes).set(new Uint8Array(buf));
+          wasmReady = wasmEx.wasm_init_model(modelBytes) === 0;
         }
       } catch (_) {
-        wasmEx = null;
+        wasmReady = false;
       }
 
       if (binVer >= 3) {
-        if (!wasmEx) throw new Error('PERSIAN.BIN v' + binVer + ' requires WebAssembly');
+        if (!wasmReady) throw new Error('PERSIAN.BIN v' + binVer + ' requires WebAssembly');
         model = {
           version: binVer,
           ddim_steps: wasmEx.wasm_get_ddim_steps(),
@@ -375,10 +376,10 @@ self.onmessage = async (e) => {
         flags: model.flags,
         cfg_scale_q8: model.cfg_scale_q8,
         step_size: 32,
-        out_size: wasmEx ? wasmEx.wasm_get_out_size() : ((model.flags & (4 | 64)) ? 64 : 32),
+        out_size: wasmReady ? wasmEx.wasm_get_out_size() : ((model.flags & (4 | 64)) ? 64 : 32),
         coat_cond: false,
         channels: ch,
-        wasm: !!wasmEx
+        wasm: wasmReady
       });
     } catch (err) {
       self.postMessage({ type: 'error', error: err.message });

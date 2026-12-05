@@ -605,10 +605,17 @@
       <!-- 8 MB Physical RAM Map -->
       <div class="ram-bar-wrap">
         <div class="ram-head">
-          <span>8 MB 386 Physical RAM Map (0x000000 – 0x800000)</span>
+          <span id="ram-title">8 MB 386 Physical RAM Map (0x000000 – 0x800000)</span>
           <span id="ram-summary">—</span>
         </div>
         <div class="ram-track" id="ram-track"></div>
+        <div class="row" style="margin-top:0.35rem;font-size:0.68rem;color:var(--muted);gap:0.75rem;">
+          <span><span style="color:#3b4252;">■</span> DOS/VGA</span>
+          <span><span style="color:#67b7d1;">■</span> PERSIAN.EXE</span>
+          <span><span style="color:#e5a93c;">■</span> Static Pool</span>
+          <span><span style="color:#5cd67a;">■</span> PERSIAN.BIN</span>
+          <span><span style="color:#24272c;">■</span> Free</span>
+        </div>
       </div>
     </section>
 
@@ -718,10 +725,13 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
       let dacPalette = null;
       let dacMap = null;
       let dacCounts = null;
+      let lastDacFrame = null;
       let hoverDacIdx = -1;
+      const offscreenCache = new Map();
 
       const params = new URLSearchParams(location.search);
-      let currentModelUrl = params.get('v') ? `models/persian_${params.get('v')}.bin` : 'models/persian_v19.bin';
+      const paramVer = params.get('v');
+      let currentModelUrl = paramVer ? `models/persian_${paramVer}.bin` : null;
       let initialSeed = Number(params.get('seed')) || 20;
       if (params.get('disp')) dispMode = params.get('disp');
       if (params.get('mode') === 'race') crtMode = 'race';
@@ -874,14 +884,23 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         const { rgb, size } = frame;
         liveCanvas.width = size;
         liveCanvas.height = size;
+        if (dispMode === 'mode13') {
+          const s = size === 32 ? 6 : (size === 64 ? 3 : 1);
+          liveCanvas.style.width = (size * s) + 'px';
+          liveCanvas.style.height = (size * s) + 'px';
+        } else {
+          liveCanvas.style.width = '';
+          liveCanvas.style.height = '';
+        }
         const useVga = dispMode !== 'rgb' || showDac;
-        if (useVga) {
+        if (useVga && lastDacFrame !== frame) {
           const q = quantizeMedianCutVga(rgb, size);
           dacPalette = q.palette;
           dacMap = q.mapped;
           dacCounts = q.counts;
-          if (showDac) renderDacSwatch();
+          lastDacFrame = frame;
         }
+        if (showDac && dacPalette) renderDacSwatch();
         const img = liveCtx.createImageData(size, size);
         const d = img.data;
         const hw = size * size;
@@ -991,12 +1010,12 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
       function solverLabel(info) {
         if (!info) return 'DDIM';
         if (info.binVer === 4) return 'DiT+VAE';
-        if (info.binVer === 3) return 'RF-Heun';
+        if (info.binVer === 3) return info.ddim_steps <= 12 ? `${info.ddim_steps}-Step RF` : 'RF-Heun';
         if (info.ddim_steps <= 12) return '8-Step RF';
         return 'DDIM';
       }
 
-      function updateRamBar(binKb, ramKb, isNf4, isStream) {
+      function updateRamBar(binKb, ramKb, isNf4, isStream, verLabel) {
         const dosKb = 420;
         const exeKb = 260;
         const poolKb = Math.max(0, (ramKb || 450) - (binKb || 125));
@@ -1010,6 +1029,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           { name: `PERSIAN.BIN (${isNf4 ? 'NF4-blk36 4-bit' : 'INT8'}${isStream ? ', disk-streamed' : ''})`, kb: wtKb, color: '#5cd67a' },
           { name: 'Free 8MB Headroom', kb: freeKb, color: '#16191f' }
         ];
+        document.getElementById('ram-title').textContent = `8 MB 386 Physical RAM Map (0x000000 – 0x800000)${verLabel ? ' — ' + verLabel : ''}`;
         document.getElementById('ram-track').innerHTML = segs.map(s => {
           const pct = (s.kb / 8192) * 100;
           return `<div class="ram-seg" style="width:${pct.toFixed(2)}%;background:${s.color};" title="${esc(s.name)}: ${Math.round(s.kb)} KB (${pct.toFixed(1)}%)"></div>`;
@@ -1030,8 +1050,8 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           modelInfo = m;
           document.getElementById('coat-bar').style.display = m.coat_cond ? 'flex' : 'none';
           const it = findIterByModelUrl(m.url);
-          if (it) updateRamBar(it.bin_kb, it.ram_kb, m.binVer === 3, (m.flags & 4) && m.binVer === 3);
-          else updateRamBar(m.bytes / 1024, Math.round(m.bytes / 1024) + 750, m.binVer === 3, false);
+          if (it) updateRamBar(it.bin_kb, it.ram_kb, m.binVer === 3, (m.flags & 4) && m.binVer === 3, it.id);
+          else updateRamBar(m.bytes / 1024, Math.round(m.bytes / 1024) + 750, m.binVer === 3, false, '');
           if (activeLoadResolve) { const r = activeLoadResolve; activeLoadResolve = null; r(m); }
         } else if (m.type === 'step') {
           if (isRaceRun) {
@@ -1241,13 +1261,23 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
       document.getElementById('all-coats-btn').addEventListener('click', () => {
         const s = Number(seedInput.value) || 20;
         const coats = [{ id: 3, name: 'White' }, { id: 4, name: 'Ginger' }, { id: 5, name: 'Silver' }, { id: 6, name: 'Black' }, { id: 7, name: 'Calico' }];
+        raceAbort = false;
+        if (running) worker.postMessage({ type: 'cancel' });
         setCrtMode('race');
         const grid = document.getElementById('race-grid');
         grid.innerHTML = coats.map(c =>
-          `<div class="race-cell"><canvas id="race-coat-${c.id}" width="64" height="64"></canvas><div class="race-meta"><strong>${c.name}</strong><span id="race-ct-${c.id}">queued</span></div></div>`
+          `<div class="race-cell" data-coat="${c.id}"><canvas id="race-coat-${c.id}" width="64" height="64"></canvas><div class="race-meta"><strong>${c.name}</strong><span id="race-ct-${c.id}">queued</span></div></div>`
         ).join('');
+        grid.querySelectorAll('.race-cell').forEach(el => {
+          el.addEventListener('click', () => {
+            coatIdx = Number(el.dataset.coat);
+            document.querySelectorAll('#coat-pills .btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
+            setCrtMode('crt');
+            runSingleCrt(modelSelect.value, s);
+          });
+        });
         workerQueue = workerQueue.then(async () => {
-          isRaceRun = true; running = true; raceAbort = false;
+          isRaceRun = true; running = true;
           document.getElementById('stop-btn').disabled = false;
           for (const c of coats) {
             if (raceAbort) break;
@@ -1341,7 +1371,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
       /* Keyboard shortcuts */
       document.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-        if (e.code === 'Space') { e.preventDefault(); startPlayback(); }
+        if (e.code === 'Space' && crtMode === 'crt') { e.preventDefault(); startPlayback(); }
         else if (e.code === 'ArrowLeft') { e.preventDefault(); stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } }
         else if (e.code === 'ArrowRight') { e.preventDefault(); stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } }
         else if (e.key === 'r' || e.key === 'R') { seedInput.value = Math.floor(Math.random() * 99999) + 1; triggerRun(); }
@@ -1351,11 +1381,26 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         }
       });
 
+      function getCachedImg(src) {
+        if (!src) return null;
+        let img = offscreenCache.get(src);
+        if (!img) {
+          img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => { if (diffMode) drawInspectorTile(); };
+          img.src = src;
+          offscreenCache.set(src, img);
+        }
+        return img;
+      }
+
       /* INSTRUMENT 2: WORKBENCH + TILE INSPECTOR + SVG CHART */
       function drawInspectorTile() {
-        const imgC = document.getElementById('img-c');
-        const imgT = document.getElementById('img-t');
-        const primary = imgC || imgT;
+        const it = iters[activeIdx];
+        const ver = it ? (it.version || it.id || ('v' + (activeIdx + 1))) : '';
+        const imgC = document.getElementById('img-c') || (it ? getCachedImg(it.c_int8_img || `out/${ver}_c_int8.png`) : null);
+        const imgT = document.getElementById('img-t') || (it ? getCachedImg(it.pytorch_img || `out/${ver}_pytorch.png`) : null);
+        const primary = (imgC && imgC.complete && imgC.naturalWidth) ? imgC : imgT;
         if (!primary || !primary.complete || !primary.naturalWidth) return;
 
         const tw = Math.round(primary.naturalWidth / 4);
@@ -1416,6 +1461,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         const ram = it.ram_kb != null ? `~${it.ram_kb} KB` : '—';
         const pr = it.params != null ? (it.params >= 1e6 ? `${(it.params / 1e6).toFixed(2)}M` : `${Math.round(it.params / 1e3)}K`) : '—';
         document.getElementById('st-ram').textContent = `${ram} / ${pr}`;
+        updateRamBar(it.bin_kb, it.ram_kb, Number((ver || '').slice(1)) >= 20, false, ver);
 
         const cSrc = it.c_int8_img || `out/${ver}_c_int8.png`;
         const tSrc = it.pytorch_img || `out/${ver}_pytorch.png`;
@@ -1473,11 +1519,12 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         }
         pts.forEach((p, i) => {
           const x = xAt(i), y = yAt(p.val), isAct = p.idx === activeIdx;
+          const anchor = x > W - 65 ? 'end' : (x < padL + 50 ? 'start' : 'middle');
           svg += `<g style="cursor:pointer" data-idx="${p.idx}">`;
           svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#5cd67a' : '#67b7d1'}" stroke="#0b0c0e" stroke-width="1.2"/>`;
-          if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="middle" fill="#5cd67a" font-size="10" font-weight="700">${esc(p.label)}: ${fmt(p.val)}</text>`;
+          if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="#5cd67a" font-size="10" font-weight="700">${esc(p.label)}: ${fmt(p.val)}</text>`;
           if (i === 0 || i === pts.length - 1 || isAct || i % 3 === 0) {
-            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="middle" fill="${isAct ? '#5cd67a' : '#8a8f99'}" font-size="9">${esc(p.label)}</text>`;
+            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#5cd67a' : '#8a8f99'}" font-size="9">${esc(p.label)}</text>`;
           }
           svg += `</g>`;
         });
@@ -1530,7 +1577,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
               const resTag = it.resolution ? `${it.resolution}x${it.resolution}` : '32x32';
               return `<option value="models/persian_${esc(id)}.bin">${esc(id)} — ${resTag} (${sz})</option>`;
             }).join('');
-            if (Array.from(modelSelect.options).some(o => o.value === currentModelUrl)) {
+            if (currentModelUrl && Array.from(modelSelect.options).some(o => o.value === currentModelUrl)) {
               modelSelect.value = currentModelUrl;
             }
           }
@@ -1565,6 +1612,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
 
       /* Apply initial URL state and start */
       document.querySelectorAll('#disp-mode-btns .btn').forEach(x => x.classList.toggle('active', x.dataset.disp === dispMode));
+      document.querySelectorAll('#coat-pills .btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
       crtScreen.classList.toggle('mode13', dispMode === 'mode13');
       setCrtMode(crtMode);
       loadMetrics().then(() => triggerRun());
