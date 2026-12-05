@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "persian_v3.h"
+#include "persian_v4.h"
 
 #if defined(__DJGPP__)
   #include <dpmi.h>
@@ -962,11 +963,24 @@ static int save_bmp(const char *path, const int16_t *x_q88, int sz, int q_one) {
     return 0;
 }
 
-static int run_v3(const char *weights_path, const char *out_path, uint32_t seed) {
+static int parse_class_arg(const char *arg) {
+    if (!arg || !arg[0]) return 1;
+    if (strcmp(arg, "any") == 0 || strcmp(arg, "all") == 0) return 1;
+    if (strcmp(arg, "white") == 0 || strcmp(arg, "cream") == 0) return 3;
+    if (strcmp(arg, "ginger") == 0 || strcmp(arg, "orange") == 0) return 4;
+    if (strcmp(arg, "silver") == 0 || strcmp(arg, "gray") == 0 || strcmp(arg, "grey") == 0) return 5;
+    if (strcmp(arg, "black") == 0 || strcmp(arg, "smoke") == 0) return 6;
+    if (strcmp(arg, "calico") == 0 || strcmp(arg, "bicolor") == 0) return 7;
+    return (int)strtol(arg, NULL, 10);
+}
+
+static int run_v3(const char *weights_path, const char *out_path, uint32_t seed, int cls_id) {
     FILE *f = fopen(weights_path, "rb");
+    uint8_t hdr80[80];
     uint8_t *bin_buf;
-    long flen;
-    ModelV3 m;
+    size_t flen, load_len;
+    uint32_t flags_v3 = 0, stage1_bytes = 0, stage2_bytes = 0;
+    ModelV3 m, bad_m;
     WorkV3 wk;
     int16_t *work_mem, *out_rgb;
     uint32_t i, s;
@@ -974,26 +988,47 @@ static int run_v3(const char *weights_path, const char *out_path, uint32_t seed)
 
     if (!f) { fprintf(stderr, "Error: cannot open %s\n", weights_path); return 1; }
     fseek(f, 0, SEEK_END);
-    flen = ftell(f);
+    flen = (size_t)ftell(f);
     fseek(f, 0, SEEK_SET);
-    bin_buf = (uint8_t *)malloc((size_t)flen);
-    if (!bin_buf || fread(bin_buf, 1, (size_t)flen, f) != (size_t)flen) {
-        fprintf(stderr, "Error: failed to read %s (%ld bytes)\n", weights_path, flen);
+    if (flen < 72 || fread(hdr80, 1, (flen >= 80) ? 80 : 72, f) < 72) {
+        fprintf(stderr, "Error: truncated %s\n", weights_path);
+        fclose(f); return 1;
+    }
+    flags_v3 = v3_read_u32(hdr80 + 8 + 14 * 4);
+    load_len = flen;
+    if (flags_v3 & 4u) {
+        if (flen < 80) { fclose(f); return 1; }
+        stage1_bytes = v3_read_u32(hdr80 + 72);
+        stage2_bytes = v3_read_u32(hdr80 + 76);
+        if (stage1_bytes < 80 || stage1_bytes + stage2_bytes > flen) {
+            fprintf(stderr, "Error: invalid stage1/stage2 sizes (%lu + %lu > %lu)\n",
+                    (unsigned long)stage1_bytes, (unsigned long)stage2_bytes, (unsigned long)flen);
+            fclose(f); return 1;
+        }
+        /* Phase-Level Disk Streaming: ONLY load Stage-1 U-Net weights into RAM! */
+        load_len = stage1_bytes;
+    }
+
+    fseek(f, 0, SEEK_SET);
+    bin_buf = (uint8_t *)malloc(load_len);
+    if (!bin_buf || fread(bin_buf, 1, load_len, f) != load_len) {
+        fprintf(stderr, "Error: failed to read %s (%lu bytes)\n", weights_path, (unsigned long)load_len);
         free(bin_buf); fclose(f); return 1;
     }
-    fclose(f);
+    if (!(flags_v3 & 4u)) { fclose(f); f = NULL; }
 
-    if (v3_init_model(bin_buf, (size_t)flen, &m) != 0) {
+    if (v3_init_model_ex(bin_buf, load_len, &m, &bad_m) != 0) {
         fprintf(stderr, "Error: invalid PERSIAN.BIN v3\n");
-        free(bin_buf); return 1;
+        free(bin_buf); if (f) fclose(f); return 1;
     }
+    if (cls_id < 0 || (uint32_t)cls_id >= m.num_classes) cls_id = 1;
 
     /* Single contiguous ~992 KB work allocation (pool:640K + skips:220K + rf:120K + w_tmp:12K) */
     size_t n_work = 327680u + 65536u + 32768u + 14336u + 5u * 12288u + 6144u;
     work_mem = (int16_t *)malloc(n_work * sizeof(int16_t));
     if (!work_mem) {
         fprintf(stderr, "Error: out of memory (v3 work)\n");
-        free(bin_buf); return 1;
+        free(bin_buf); if (f) fclose(f); return 1;
     }
     int16_t *p = work_mem;
     wk.pool  = p; p += 327680u;
@@ -1016,14 +1051,14 @@ static int run_v3(const char *weights_path, const char *out_path, uint32_t seed)
 #if DOS_VGA
     vga_init();
 #else
-    printf("PERSIAN386 v3: generating %dx%d Persian cat (seed=%u, %u RF steps, solver=%u)...\n",
-           (m.flags_v3 & 1u) ? 128 : ((m.in_ch == 12) ? 64 : 32),
-           (m.flags_v3 & 1u) ? 128 : ((m.in_ch == 12) ? 64 : 32),
-           seed, m.rf_steps, m.solver);
+    printf("PERSIAN386 v3: generating %dx%d Persian cat (seed=%u, class=%d/%u, %u RF steps, solver=%u, flags=%u)...\n",
+           (m.flags_v3 & (1u | 4u)) ? 128 : ((m.in_ch == 12) ? 64 : 32),
+           (m.flags_v3 & (1u | 4u)) ? 128 : ((m.in_ch == 12) ? 64 : 32),
+           seed, cls_id, m.num_classes, m.rf_steps, m.solver, m.flags_v3);
 #endif
 
     for (s = 0; s < m.rf_steps; s++) {
-        v3_rf_step(&m, &wk, s);
+        v3_rf_step(&m, &wk, s, cls_id);
 #if DOS_VGA
         if (m.in_ch == 12) {
             v3_pixel_shuffle_2x(wk.x_tmp, out_rgb, 3, 32, 32);
@@ -1034,7 +1069,140 @@ static int run_v3(const char *weights_path, const char *out_path, uint32_t seed)
 #endif
     }
 
-    out_sz = v3_decode_output(&m, &wk, wk.x, out_rgb);
+    if (m.flags_v3 & 4u) {
+        /* Phase 1 complete: unpack 64x64 into wk.s1 (24 KB), then FREE Stage-1 weights! */
+        int16_t *img64 = wk.s1;
+        Stage2ESR s2;
+        uint8_t *s2_buf;
+        int16_t *s2_extra = NULL, *esr_a, *esr_b;
+
+        v3_pixel_shuffle_2x(wk.x, img64, 3, 32, 32);
+        for (i = 0; i < 3u * 64u * 64u; i++) {
+            if (img64[i] < -V3_Q11_ONE) img64[i] = -V3_Q11_ONE;
+            else if (img64[i] > V3_Q11_ONE) img64[i] = V3_Q11_ONE;
+        }
+#if DOS_VGA
+        vga_present(img64, 64, V3_Q11_ONE, wk.pool);
+#endif
+        free(bin_buf);
+        bin_buf = NULL;
+
+        /* Phase 2: stream Stage-2 64->128 ESRGAN weights from disk */
+        s2_buf = (uint8_t *)malloc(stage2_bytes);
+        if (!s2_buf || fseek(f, (long)stage1_bytes, SEEK_SET) != 0 ||
+            fread(s2_buf, 1, stage2_bytes, f) != stage2_bytes) {
+            fprintf(stderr, "Error: failed to stream Stage-2 (%lu bytes)\n", (unsigned long)stage2_bytes);
+            free(s2_buf); fclose(f); free(work_mem); return 1;
+        }
+        fclose(f); f = NULL;
+        if (v3_init_stage2(s2_buf, stage2_bytes, &s2) != 0) {
+            fprintf(stderr, "Error: invalid Stage-2 payload\n");
+            free(s2_buf); free(work_mem); return 1;
+        }
+        if (s2.c_sr <= 32) {
+            esr_a = wk.pool;
+            esr_b = wk.pool + 131072u;
+        } else {
+            size_t plane_el = (size_t)s2.c_sr * 64u * 64u;
+            s2_extra = (int16_t *)malloc(2u * plane_el * sizeof(int16_t));
+            if (!s2_extra) {
+                fprintf(stderr, "Error: out of memory (Stage-2 buffers)\n");
+                free(s2_buf); free(work_mem); return 1;
+            }
+            esr_a = s2_extra;
+            esr_b = s2_extra + plane_el;
+        }
+        v3_run_stage2(&s2, wk.w_tmp, img64, esr_a, esr_b, out_rgb);
+        free(s2_extra);
+        free(s2_buf);
+        out_sz = 128;
+    } else {
+        out_sz = v3_decode_output(&m, &wk, wk.x, out_rgb);
+    }
+
+#if DOS_VGA
+    vga_present(out_rgb, out_sz, V3_Q11_ONE, wk.pool);
+    getch();
+    vga_close();
+#endif
+
+    save_bmp(out_path, out_rgb, out_sz, V3_Q11_ONE);
+    printf("Saved %s (%dx%d)\n", out_path, out_sz, out_sz);
+    free(work_mem);
+    free(bin_buf);
+    if (f) fclose(f);
+    return 0;
+}
+
+static int run_v4(const char *weights_path, const char *out_path, uint32_t seed, int cls_id) {
+    FILE *f = fopen(weights_path, "rb");
+    uint8_t *bin_buf;
+    long flen;
+    ModelV4 m;
+    WorkV4 wk;
+    int16_t *work_mem, *out_rgb;
+    uint32_t i, s;
+    int out_sz;
+
+    if (!f) { fprintf(stderr, "Error: cannot open %s\n", weights_path); return 1; }
+    fseek(f, 0, SEEK_END);
+    flen = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    bin_buf = (uint8_t *)malloc((size_t)flen);
+    if (!bin_buf || fread(bin_buf, 1, (size_t)flen, f) != (size_t)flen) {
+        fprintf(stderr, "Error: failed to read %s (%ld bytes)\n", weights_path, flen);
+        free(bin_buf); fclose(f); return 1;
+    }
+    fclose(f);
+
+    if (v4_init_model(bin_buf, (size_t)flen, &m) != 0) {
+        fprintf(stderr, "Error: invalid PERSIAN.BIN v4\n");
+        free(bin_buf); return 1;
+    }
+    if (cls_id < 0 || (uint32_t)cls_id >= m.num_classes) cls_id = 1;
+
+    /* Contiguous 1046 KB work allocation: pool(1024K) + 5*z(10K) + w_tmp(12K) */
+    size_t n_work = 524288u + 5u * 1024u + 6144u;
+    work_mem = (int16_t *)malloc(n_work * sizeof(int16_t));
+    if (!work_mem) {
+        fprintf(stderr, "Error: out of memory (v4 work)\n");
+        free(bin_buf); return 1;
+    }
+    int16_t *p = work_mem;
+    wk.pool  = p; p += 524288u;
+    wk.z     = p; p += 1024u;
+    wk.v1    = p; p += 1024u;
+    wk.v2    = p; p += 1024u;
+    wk.v_u   = p; p += 1024u;
+    wk.z_tmp = p; p += 1024u;
+    wk.w_tmp = p;
+
+    rng_state = seed ? seed : 1u;
+    for (i = 0; i < 4u * 16u * 16u; i++) {
+        wk.z[i] = (int16_t)(rand_gauss_q88() << 3); /* Q4.11 */
+    }
+
+    out_rgb = wk.pool + 262144u; /* Safe non-overlapping output buffer (256 KB) */
+#if DOS_VGA
+    vga_init();
+#else
+    printf("PERSIAN386 v4: generating %dx%d Latent DiT+VAE Persian cat (seed=%u, class=%d/%u, %u RF steps, solver=%u)...\n",
+           (m.flags_v4 & 1u) ? 128 : 64, (m.flags_v4 & 1u) ? 128 : 64,
+           seed, cls_id, m.num_classes, m.rf_steps, m.solver);
+#endif
+
+    for (s = 0; s < m.rf_steps; s++) {
+        v4_rf_step(&m, &wk, s, cls_id);
+#if DOS_VGA
+        /* Decode 64x64 preview every 5 steps (or final) to keep 386 VGA responsive */
+        if ((s % 5u) == 0u || s == m.rf_steps - 1u) {
+            v4_vae_decode(&m, &wk, wk.z_tmp, out_rgb, 0);
+            vga_present(out_rgb, 64, V3_Q11_ONE, wk.pool);
+        }
+#endif
+    }
+
+    out_sz = v4_vae_decode(&m, &wk, wk.z, out_rgb, 1);
 #if DOS_VGA
     vga_present(out_rgb, out_sz, V3_Q11_ONE, wk.pool);
     getch();
@@ -1053,14 +1221,16 @@ int main(int argc, char **argv) {
     uint32_t seed = 42, ver = 0;
     const char *weights_path = "PERSIAN.BIN";
     const char *out_path = "CAT.BMP";
+    int cls_id = 1;
     uint32_t i, s;
     FILE *probe;
 
     if (argc >= 2) seed = (uint32_t)strtoul(argv[1], NULL, 10);
     if (argc >= 3) out_path = argv[2];
     if (argc >= 4) weights_path = argv[3];
+    if (argc >= 5) cls_id = parse_class_arg(argv[4]);
 
-    /* Peek version field to dispatch v3 cleanly without allocating v2 buffers */
+    /* Peek version field to dispatch v3/v4 cleanly without allocating v2 buffers */
     probe = fopen(weights_path, "rb");
     if (probe) {
         char magic[8];
@@ -1070,7 +1240,10 @@ int main(int argc, char **argv) {
         fclose(probe);
     }
     if (ver == 3) {
-        return run_v3(weights_path, out_path, seed);
+        return run_v3(weights_path, out_path, seed, cls_id);
+    }
+    if (ver == 4) {
+        return run_v4(weights_path, out_path, seed, cls_id);
     }
 
     if (load_model(weights_path, &model) != 0) {

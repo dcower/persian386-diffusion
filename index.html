@@ -3,596 +3,492 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PERSIAN386 — 386 / MS-DOS Diffusion Bench</title>
+  <title>PERSIAN386 — Pure-Integer Diffusion on a 1991 Intel 80386</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b0c0e;
-      --panel: #111317;
-      --panel-alt: #16191f;
-      --border: #24272c;
-      --text: #e6e4dd;
-      --muted: #8a8f99;
-      --green: #5cd67a;
-      --amber: #e5a93c;
-      --cyan: #67b7d1;
+      --paper: #F3EFE6;
+      --paper-sub: #EAE4D7;
+      --rule: #D8D0C0;
+      --ink: #1A1815;
+      --ink-2: #5B554B;
+      --ink-3: #8A8275;
+      --chassis: #1C1B19;
+      --recess: #262421;
+      --bezel: #3A3631;
+      --lcd: #121411;
+      --lcd-ink: #E6E2D6;
+      --amber: #D95D24;
+      --green: #2D8A56;
+      --green-hi: #4AE57B;
+      --cobalt: #2858A8;
+      --red: #C4342D;
+      --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-      font-size: 13px;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
     }
-    .wrap {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 1.25rem 1rem 3rem;
-    }
-    header {
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem 4rem; }
+
+    /* Header */
+    .topbar {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       flex-wrap: wrap;
       gap: 0.75rem;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 0.75rem;
-      margin-bottom: 1.25rem;
+      min-height: 60px;
+      border-bottom: 1px solid var(--rule);
+      padding: 0.65rem 0;
     }
-    h1 {
-      margin: 0;
-      font-size: 1.35rem;
-      letter-spacing: 0.04em;
-      font-weight: 700;
-    }
-    .subtitle {
-      color: var(--muted);
-      margin: 0.2rem 0 0;
-      font-size: 0.8rem;
-    }
-    .hdr-meta {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-    .inst {
-      background: var(--panel);
-      border: 1px solid var(--border);
+    .brand { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .brand-title { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.025em; }
+    .spec-pill {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--ink-2);
+      border: 1px solid var(--rule);
+      background: var(--paper-sub);
+      padding: 0.14rem 0.45rem;
       border-radius: 2px;
-      margin-bottom: 1.25rem;
     }
-    .bar {
+    .nav { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.82rem; }
+    .nav a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
+    .nav a:hover { color: var(--ink); text-decoration: underline; }
+    .hero-sub {
+      margin: 0.9rem 0 1rem;
+      font-size: 0.98rem;
+      color: var(--ink-2);
+      max-width: 78ch;
+    }
+
+    /* Hardware Instrument Deck */
+    .deck {
+      background: var(--chassis);
+      color: var(--lcd-ink);
+      border: 1px solid #0E0D0C;
+      border-radius: 3px;
+      box-shadow: 0 6px 24px rgba(26, 24, 21, 0.14);
+      margin-bottom: 2.25rem;
+    }
+    .deck-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 0.5rem;
-      padding: 0.55rem 0.75rem;
-      background: var(--panel-alt);
-      border-bottom: 1px solid var(--border);
+      padding: 0.55rem 0.85rem;
+      background: var(--recess);
+      border-bottom: 1px solid var(--bezel);
     }
-    .bar-title {
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--text);
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .led {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green-hi); display: inline-block;
     }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.35rem;
-    }
-    .btn {
-      background: var(--bg);
-      color: var(--muted);
-      border: 1px solid var(--border);
+    .led.busy { background: var(--amber); }
+    .hw-btn {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      background: var(--chassis);
+      color: #B8B2A6;
+      border: 1px solid var(--bezel);
       border-radius: 2px;
-      padding: 0.24rem 0.55rem;
-      font-family: inherit;
-      font-size: 0.76rem;
+      padding: 0.28rem 0.6rem;
       cursor: pointer;
     }
-    .btn:hover:not(:disabled) {
-      color: var(--text);
-      border-color: #3d434d;
-    }
-    .btn.active {
-      color: var(--green);
-      border-color: var(--green);
-    }
-    .btn.primary {
-      background: var(--green);
-      color: #0b0c0e;
-      border-color: var(--green);
-      font-weight: 700;
-    }
-    .btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    .inp, select.inp {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
+    .hw-btn:hover:not(:disabled) { color: var(--lcd-ink); border-color: #5C554C; }
+    .hw-btn.active { color: var(--green-hi); border-color: var(--green); }
+    .hw-btn.amber-active { color: var(--amber); border-color: var(--amber); }
+    .hw-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .random-cap {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--amber);
+      color: #FFF9F2;
+      border: 1px solid #A84416;
       border-radius: 2px;
-      padding: 0.24rem 0.45rem;
-      font-family: inherit;
-      font-size: 0.76rem;
+      padding: 0.34rem 0.9rem;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: transform 60ms ease;
     }
-    .crt-body {
+    .random-cap:active { transform: translateY(1px); }
+    .hw-inp, select.hw-inp {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      background: var(--lcd);
+      color: var(--lcd-ink);
+      border: 1px solid var(--bezel);
+      border-radius: 2px;
+      padding: 0.26rem 0.45rem;
+    }
+
+    .deck-main {
       display: grid;
       grid-template-columns: auto 1fr;
-      gap: 0;
     }
-    @media (max-width: 820px) {
-      .crt-body { grid-template-columns: 1fr; }
+    @media (max-width: 860px) {
+      .deck-main { grid-template-columns: 1fr; }
     }
-    .crt-left {
-      padding: 0.75rem;
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-    }
-    @media (max-width: 820px) {
-      .crt-left { border-right: none; border-bottom: 1px solid var(--border); }
-    }
-    .crt-stage {
-      display: flex;
-      gap: 0.65rem;
-      align-items: flex-start;
-      flex-wrap: wrap;
-    }
-    .crt-bezel {
-      position: relative;
-      width: 256px;
-      height: 256px;
-      background: #000;
-      border: 2px solid #2b2f38;
-      border-radius: 2px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-    .crt-bezel.mode13 {
-      width: 320px;
-      height: 200px;
-    }
-    .crt-bezel.scanlines::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: repeating-linear-gradient(
-        to bottom,
-        rgba(0,0,0,0) 0px,
-        rgba(0,0,0,0) 2px,
-        rgba(0,0,0,0.28) 3px
-      );
-      pointer-events: none;
-    }
-    #live-canvas {
-      width: 100%;
-      height: 100%;
-      image-rendering: pixelated;
-      display: block;
-    }
-    .crt-bezel.mode13 #live-canvas {
-      width: auto;
-      height: auto;
-      max-width: 100%;
-      max-height: 100%;
-    }
-    .dac-wrap {
-      display: none;
-      flex-direction: column;
-      gap: 0.3rem;
-    }
-    .dac-wrap.open { display: flex; }
-    #dac-canvas {
-      width: 160px;
-      height: 160px;
-      image-rendering: pixelated;
-      border: 1px solid var(--border);
-      background: #000;
-      cursor: crosshair;
-    }
-    .dac-readout {
-      font-size: 0.7rem;
-      color: var(--amber);
-      min-height: 1.1em;
-      max-width: 160px;
-    }
-    .crt-right {
-      padding: 0.75rem;
+    .crt-well {
+      padding: 0.9rem;
+      border-right: 1px solid var(--bezel);
       display: flex;
       flex-direction: column;
       gap: 0.6rem;
+    }
+    @media (max-width: 860px) {
+      .crt-well { border-right: none; border-bottom: 1px solid var(--bezel); }
+    }
+    .crt-stage { display: flex; gap: 0.75rem; align-items: flex-start; flex-wrap: wrap; }
+    .crt-bezel {
+      position: relative;
+      width: 288px; height: 288px;
+      background: #080908;
+      border: 3px solid var(--bezel);
+      border-radius: 2px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .crt-bezel.mode13 { width: 320px; height: 200px; }
+    .crt-bezel.scanlines::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0,0,0,0.28) 3px);
+      pointer-events: none;
+    }
+    .crt-bezel.flash { border-color: var(--amber); }
+    #live-canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+    .crt-bezel.mode13 #live-canvas { width: auto; height: auto; }
+    .dac-panel { display: none; flex-direction: column; gap: 0.3rem; }
+    .dac-panel.open { display: flex; }
+    #dac-canvas { width: 160px; height: 160px; image-rendering: pixelated; border: 1px solid var(--bezel); cursor: crosshair; }
+    .dac-info { font-family: var(--mono); font-size: 0.68rem; color: var(--amber); max-width: 160px; min-height: 2.4em; }
+
+    .deck-ctrl {
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
       min-width: 0;
     }
-    .crt-log {
-      background: #07080a;
-      border: 1px solid var(--border);
+    .lcd-box {
+      background: var(--lcd);
+      border: 1px solid var(--bezel);
       border-radius: 2px;
-      padding: 0.55rem 0.65rem;
-      font-size: 0.75rem;
-      color: var(--green);
-      min-height: 74px;
+      padding: 0.55rem 0.7rem;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--green-hi);
+      min-height: 68px;
       white-space: pre-wrap;
-      line-height: 1.4;
+      line-height: 1.45;
     }
-    .scrubber-box {
-      border: 1px solid var(--border);
-      background: var(--bg);
+    .telem-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.4rem;
+    }
+    @media (max-width: 600px) { .telem-grid { grid-template-columns: repeat(2, 1fr); } }
+    .telem-cell {
+      background: var(--lcd);
+      border: 1px solid var(--bezel);
+      padding: 0.35rem 0.5rem;
+      border-radius: 2px;
+    }
+    .telem-k { font-family: var(--mono); font-size: 0.64rem; color: #8A8275; text-transform: uppercase; }
+    .telem-v { font-family: var(--mono); font-size: 0.82rem; font-weight: 600; color: var(--lcd-ink); margin-top: 0.08rem; }
+
+    .scrubber-panel {
+      background: var(--recess);
+      border: 1px solid var(--bezel);
       padding: 0.5rem 0.6rem;
       display: flex;
       flex-direction: column;
       gap: 0.45rem;
     }
-    .scrubber-box input[type="range"] {
-      flex: 1;
-      min-width: 120px;
-      accent-color: var(--green);
-      cursor: pointer;
-    }
-    .filmstrip {
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      gap: 0.3rem;
-    }
+    .scrubber-panel input[type="range"] { flex: 1; min-width: 100px; accent-color: var(--amber); cursor: pointer; }
+    .filmstrip { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.3rem; }
     .film-cell {
-      border: 1px solid var(--border);
-      background: #000;
-      padding: 0;
-      cursor: pointer;
-      position: relative;
-      aspect-ratio: 1 / 1;
+      border: 1px solid var(--bezel); background: #000; padding: 0; cursor: pointer;
+      position: relative; aspect-ratio: 1 / 1;
     }
-    .film-cell.active { border-color: var(--green); }
-    .film-cell canvas {
-      width: 100%;
-      height: 100%;
-      image-rendering: pixelated;
-      display: block;
-    }
+    .film-cell.active { border-color: var(--amber); }
+    .film-cell canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
     .film-cell span {
-      position: absolute;
-      bottom: 1px;
-      right: 2px;
-      font-size: 0.6rem;
-      color: var(--text);
-      background: rgba(11,12,14,0.75);
-      padding: 0 2px;
+      position: absolute; bottom: 1px; right: 2px; font-family: var(--mono); font-size: 0.58rem;
+      color: #fff; background: rgba(0,0,0,0.72); padding: 0 2px;
     }
+
+    /* Race & A/B views */
     .race-grid {
       display: none;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 0.6rem;
-      padding: 0.75rem;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 0.65rem;
+      padding: 0.9rem;
     }
     .race-grid.open { display: grid; }
     .race-cell {
-      border: 1px solid var(--border);
-      background: var(--bg);
-      padding: 0.45rem;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
+      background: var(--recess); border: 1px solid var(--bezel); padding: 0.45rem; cursor: pointer;
+      display: flex; flex-direction: column; gap: 0.35rem;
     }
-    .race-cell:hover { border-color: var(--green); }
-    .race-cell canvas {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      image-rendering: pixelated;
-      background: #000;
-      border: 1px solid var(--border);
-      display: block;
-    }
-    .race-meta {
-      font-size: 0.7rem;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-    }
-    .ram-bar-wrap {
-      border-top: 1px solid var(--border);
-      padding: 0.55rem 0.75rem;
-      background: var(--panel-alt);
-    }
-    .ram-head {
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      font-size: 0.72rem;
-      color: var(--muted);
-      margin-bottom: 0.35rem;
-    }
-    .ram-track {
-      display: flex;
-      height: 16px;
-      border: 1px solid var(--border);
-      background: #07080a;
-      overflow: hidden;
-    }
-    .ram-seg {
-      height: 100%;
-      border-right: 1px solid #0b0c0e;
-      cursor: help;
-    }
-    .wb-reg {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-    }
-    .wb-cell {
-      padding: 0.45rem 0.65rem;
-      border-right: 1px solid var(--border);
-    }
-    .wb-cell:last-child { border-right: none; }
-    .wb-cell .k {
-      font-size: 0.68rem;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-    .wb-cell .v {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: var(--text);
-      margin-top: 0.1rem;
-    }
-    .wb-body {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-    }
-    @media (max-width: 840px) {
-      .wb-body { grid-template-columns: 1fr; }
-    }
-    .wb-left {
-      padding: 0.75rem;
-      border-right: 1px solid var(--border);
-    }
-    @media (max-width: 840px) {
-      .wb-left { border-right: none; border-bottom: 1px solid var(--border); }
-    }
-    .wb-grid-wrap {
-      display: grid;
-      gap: 0.6rem;
-    }
-    .wb-grid-wrap.side-by-side {
+    .race-cell:hover { border-color: var(--amber); }
+    .race-cell canvas { width: 100%; aspect-ratio: 1/1; image-rendering: pixelated; background: #000; display: block; }
+    .race-meta { font-family: var(--mono); font-size: 0.68rem; color: #B8B2A6; display: flex; justify-content: space-between; }
+
+    .ab-view {
+      display: none;
       grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      padding: 0.9rem;
     }
-    .wb-img-frame {
-      position: relative;
-      border: 1px solid var(--border);
-      background: #000;
-      cursor: crosshair;
+    .ab-view.open { display: grid; }
+    .ab-slot { background: var(--recess); border: 1px solid var(--bezel); padding: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; align-items: center; }
+    .ab-slot canvas { width: 224px; height: 224px; image-rendering: pixelated; background: #000; border: 1px solid var(--bezel); }
+
+    /* Darkroom Contact Sheet Tray */
+    .tray-wrap {
+      border-top: 1px solid var(--bezel);
+      background: #141311;
+      padding: 0.55rem 0.85rem;
     }
-    .wb-img-frame img {
-      width: 100%;
-      height: auto;
-      display: block;
-      image-rendering: pixelated;
+    .tray-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+      font-family: var(--mono); font-size: 0.7rem; color: #8A8275; margin-bottom: 0.4rem;
     }
-    .wb-img-label {
-      position: absolute;
-      top: 4px;
-      left: 4px;
-      background: rgba(11,12,14,0.85);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 0.68rem;
-      padding: 0.08rem 0.35rem;
-      pointer-events: none;
+    .tray-strip {
+      display: flex; gap: 0.45rem; overflow-x: auto; padding-bottom: 0.25rem;
     }
-    .wb-right {
-      padding: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
+    .tray-item {
+      flex: 0 0 68px; border: 1px solid var(--bezel); background: var(--chassis);
+      padding: 3px; cursor: pointer; position: relative; display: flex; flex-direction: column; gap: 2px;
     }
-    .wb-notes {
-      margin: 0;
-      font-size: 0.76rem;
-      color: var(--muted);
+    .tray-item.active { border-color: var(--amber); }
+    .tray-item canvas { width: 60px; height: 60px; image-rendering: pixelated; display: block; background: #000; }
+    .tray-item .t-meta { font-family: var(--mono); font-size: 0.58rem; color: #B8B2A6; display: flex; justify-content: space-between; }
+    .tray-pin {
+      position: absolute; top: 3px; right: 3px; background: rgba(18,20,17,0.82); color: #8A8275;
+      border: none; font-size: 0.65rem; cursor: pointer; padding: 0 3px; line-height: 1.2;
     }
-    .inspector {
-      border: 1px solid var(--border);
-      background: var(--bg);
-      padding: 0.55rem;
-      display: flex;
-      gap: 0.65rem;
-      align-items: center;
+    .tray-pin.pinned { color: var(--amber); }
+
+    /* Editorial Sections (Acts 1-4) */
+    .act {
+      border-top: 1px solid var(--rule);
+      padding: 2rem 0 1.5rem;
     }
-    #zoom-canvas {
-      width: 128px;
-      height: 128px;
-      image-rendering: pixelated;
-      border: 1px solid var(--border);
-      background: #000;
-      flex-shrink: 0;
+    .act-kicker {
+      font-family: var(--mono); font-size: 0.72rem; color: var(--amber);
+      text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.25rem;
     }
-    #hc-chart {
-      width: 100%;
-      height: auto;
-      display: block;
-      border: 1px solid var(--border);
-      background: var(--bg);
+    .act h2 { margin: 0 0 0.4rem; font-size: 1.35rem; letter-spacing: -0.02em; }
+    .act-lead { margin: 0 0 1.15rem; color: var(--ink-2); max-width: 72ch; }
+
+    .paper-box {
+      background: var(--paper-sub);
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      padding: 0.9rem;
     }
-    .dos-strip {
+    .p-btn {
+      font-family: var(--mono); font-size: 0.74rem;
+      background: var(--paper); color: var(--ink-2);
+      border: 1px solid var(--rule); border-radius: 2px;
+      padding: 0.24rem 0.55rem; cursor: pointer;
+    }
+    .p-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+    .p-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+    /* Split-Lens Comparator */
+    .evo-grid { display: grid; grid-template-columns: 320px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 820px) { .evo-grid { grid-template-columns: 1fr; } }
+    .split-box {
+      position: relative; width: 320px; height: 320px; max-width: 100%;
+      border: 1px solid var(--ink-3); background: #000; overflow: hidden; cursor: ew-resize; user-select: none;
+    }
+    .split-box img {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      image-rendering: pixelated; object-fit: cover; pointer-events: none;
+    }
+    .split-top { position: absolute; inset: 0; overflow: hidden; }
+    .split-line {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber); pointer-events: none;
+    }
+    .split-tag {
+      position: absolute; top: 6px; font-family: var(--mono); font-size: 0.65rem;
+      background: rgba(26,24,21,0.86); color: var(--paper); padding: 2px 5px; pointer-events: none;
+    }
+    #hc-chart { width: 100%; height: auto; display: block; background: var(--paper); border: 1px solid var(--rule); }
+
+    /* Act 2 Explainers */
+    .expl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    @media (max-width: 820px) { .expl-grid { grid-template-columns: 1fr; } }
+    .ram-track { display: flex; height: 22px; border: 1px solid var(--ink-3); background: var(--paper); overflow: hidden; }
+    .ram-seg { height: 100%; border-right: 1px solid var(--paper); cursor: help; }
+    .spec-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+    .spec-item { border: 1px solid var(--rule); background: var(--paper); padding: 0.65rem 0.75rem; }
+    .spec-item h3 { margin: 0 0 0.25rem; font-size: 0.85rem; }
+    .spec-item p { margin: 0; font-size: 0.78rem; color: var(--ink-2); }
+
+    /* Act 3 DOS Specimen Grid */
+    .dos-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
-      gap: 0.35rem;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
     }
-    .dos-thumb {
-      border: 1px solid var(--border);
-      background: #000;
-      padding: 0;
-      cursor: pointer;
-      position: relative;
+    .dos-card {
+      border: 1px solid var(--rule); background: var(--paper-sub); padding: 0.5rem;
+      display: flex; flex-direction: column; gap: 0.4rem;
     }
-    .dos-thumb.active { border-color: var(--green); }
-    .dos-thumb img {
-      width: 100%;
-      height: auto;
-      display: block;
-      image-rendering: pixelated;
+    .dos-card img { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--ink-3); display: block; background: #000; }
+    .kit-box {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;
+      border: 1px solid var(--rule); background: var(--paper-sub); padding: 0.85rem;
     }
-    .dos-thumb span {
-      position: absolute;
-      bottom: 1px;
-      right: 2px;
-      font-size: 0.6rem;
-      color: #fff;
-      background: rgba(0,0,0,0.7);
-      padding: 0 2px;
+    pre.dos-cmd {
+      background: var(--chassis); color: var(--green-hi); padding: 0.6rem 0.8rem;
+      font-family: var(--mono); font-size: 0.78rem; overflow-x: auto; margin: 0.65rem 0 0;
     }
-    .tip {
-      position: relative;
-      display: inline-block;
-      color: var(--muted);
-      cursor: help;
-      font-size: 0.68rem;
-      margin-left: 0.25rem;
-      text-transform: none;
-    }
-    .tip:hover::after, .tip:focus::after {
-      content: attr(data-tip);
-      position: absolute;
-      bottom: 130%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 220px;
-      background: #07080a;
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 0.35rem 0.5rem;
-      font-size: 0.7rem;
-      font-weight: 400;
-      line-height: 1.35;
-      z-index: 30;
-      pointer-events: none;
-      white-space: normal;
-    }
-    pre {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      padding: 0.7rem 0.85rem;
-      overflow-x: auto;
-      font-size: 0.76rem;
-      margin: 0;
-    }
-    a { color: var(--cyan); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+
     footer {
-      margin-top: 1.5rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.75rem;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.5rem;
+      border-top: 1px solid var(--rule);
+      padding-top: 1rem;
+      margin-top: 2rem;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--ink-2);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;
     }
+    footer a { color: var(--ink); }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div>
-        <h1>PERSIAN386</h1>
-        <p class="subtitle">Pure-integer diffusion on an Intel 80386 under MS-DOS (8 MB RAM, no FPU).</p>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">PERSIAN386</span>
+        <span class="spec-pill">INTEL 80386 · NO FPU · MS-DOS · 8 MB RAM</span>
       </div>
-      <div class="hdr-meta" id="hc-status">Loading metrics.json...</div>
+      <nav class="nav">
+        <a href="#bench">Bench</a>
+        <a href="#evolution">Evolution</a>
+        <a href="#inside-8mb">Inside 8 MB</a>
+        <a href="#dos-kit">DOS Kit</a>
+        <a href="https://github.com/dcower/persian386-diffusion">GitHub</a>
+      </nav>
     </header>
 
-    <!-- INSTRUMENT 1: LIVE 386 CONSOLE -->
-    <section class="inst" id="live-386">
-      <div class="bar">
+    <p class="hero-sub">
+      Pure-integer image diffusion engineered from scratch for a 1991 386 PC — no GPU, no math coprocessor, no floating point. Running bit-exact in your browser via 71 KB WebAssembly.
+    </p>
+
+    <!-- HERO INSTRUMENT: THE 386 DIFFUSION BENCH -->
+    <section class="deck" id="bench">
+      <div class="deck-bar">
         <div class="row">
-          <span class="bar-title">Live 386 Console</span>
-          <button class="btn active" id="mode-crt-btn">Single CRT</button>
-          <button class="btn" id="mode-race-btn">Evolution Race</button>
+          <span class="led" id="status-led"></span>
+          <span class="mono" style="font-size:0.74rem;font-weight:600;letter-spacing:0.04em;">386 DIFFUSION BENCH</span>
+          <button class="hw-btn active" id="mode-crt-btn">Monitor</button>
+          <button class="hw-btn" id="mode-race-btn">Evolution Race</button>
+          <button class="hw-btn" id="mode-ab-btn">A/B Compare</button>
         </div>
         <div class="row">
-          <button class="btn active" id="scanline-toggle">Scanlines</button>
-          <button class="btn" id="dac-toggle">DAC Palette</button>
-          <button class="btn" id="copy-link-btn">Copy Link</button>
-          <button class="btn" id="dl-1x-btn" disabled>PNG 1x</button>
-          <button class="btn" id="dl-4x-btn" disabled>PNG 4x</button>
+          <button class="hw-btn active" id="clock-wasm-btn">MAX (WASM)</button>
+          <button class="hw-btn" id="clock-386-btn">386DX-33</button>
+          <button class="hw-btn active" id="scanline-btn">Scanlines</button>
+          <button class="hw-btn" id="dac-btn">VGA DAC</button>
         </div>
       </div>
 
-      <div class="bar" style="background:var(--panel);">
+      <div class="deck-bar" style="background:var(--chassis);">
         <div class="row">
-          <label for="model-select" style="color:var(--muted);font-size:0.76rem;">Model</label>
-          <select id="model-select" class="inp" style="min-width:225px;">
-            <option value="models/persian_v19.bin" selected>v19 — ESRGAN386-64 (5.7 MB)</option>
+          <label for="model-select" class="mono" style="font-size:0.72rem;color:#8A8275;">MODEL</label>
+          <select id="model-select" class="hw-inp" style="min-width:215px;">
+            <option value="models/persian_v19.bin" selected>v19 — 64x64 ESRGAN (5.7 MB)</option>
           </select>
-          <label for="seed-input" style="color:var(--muted);font-size:0.76rem;">Seed</label>
-          <input type="number" id="seed-input" class="inp" value="20" min="1" max="999999" style="width:74px;" />
-          <button class="btn primary" id="gen-btn">Generate</button>
-          <button class="btn" id="rand-btn" title="Shortcut: R">Random</button>
-          <button class="btn" id="stop-btn" disabled>Stop</button>
+          <label for="seed-input" class="mono" style="font-size:0.72rem;color:#8A8275;">SEED</label>
+          <input type="number" id="seed-input" class="hw-inp" value="20" min="1" max="999999" style="width:74px;" />
+          <button class="random-cap" id="random-btn" title="Shortcut: R or Space">RANDOM</button>
+          <button class="hw-btn" id="gen-btn">Run</button>
+          <button class="hw-btn" id="burst-btn">Burst 4x</button>
+          <button class="hw-btn" id="stop-btn" disabled>Stop</button>
         </div>
         <div class="row" id="disp-mode-btns">
-          <button class="btn active" data-disp="rgb">24-bit RGB</button>
-          <button class="btn" data-disp="vga256" title="Shortcut: M">VGA Mode 13h (256)</button>
-          <button class="btn" data-disp="mode13">320x200 Frame</button>
+          <button class="hw-btn active" data-disp="rgb">24-bit RGB</button>
+          <button class="hw-btn" data-disp="vga256" title="Shortcut: V">VGA Mode 13h</button>
+          <button class="hw-btn" data-disp="mode13">320x200 Frame</button>
         </div>
       </div>
 
-      <div class="bar" id="coat-bar" style="display:none;background:var(--panel);">
+      <div class="deck-bar" id="coat-bar" style="display:none;background:var(--chassis);">
         <div class="row" id="coat-pills">
-          <span style="color:var(--muted);font-size:0.76rem;">Coat</span>
-          <button class="btn active" data-coat="1">Any</button>
-          <button class="btn" data-coat="3">White</button>
-          <button class="btn" data-coat="4">Ginger</button>
-          <button class="btn" data-coat="5">Silver</button>
-          <button class="btn" data-coat="6">Black</button>
-          <button class="btn" data-coat="7">Calico</button>
-          <button class="btn" id="all-coats-btn">All 5 Coats</button>
+          <span class="mono" style="font-size:0.72rem;color:#8A8275;">COAT</span>
+          <button class="hw-btn active" data-coat="1">Any</button>
+          <button class="hw-btn" data-coat="3">White</button>
+          <button class="hw-btn" data-coat="4">Ginger</button>
+          <button class="hw-btn" data-coat="5">Silver</button>
+          <button class="hw-btn" data-coat="6">Black</button>
+          <button class="hw-btn" data-coat="7">Calico</button>
+          <button class="hw-btn" id="all-coats-btn">All 5 Coats</button>
         </div>
       </div>
 
-      <!-- Single CRT View -->
-      <div class="crt-body" id="crt-single-view">
-        <div class="crt-left">
+      <!-- Single Monitor View -->
+      <div class="deck-main" id="view-crt">
+        <div class="crt-well">
           <div class="crt-stage">
-            <div class="crt-bezel scanlines" id="crt-screen">
+            <div class="crt-bezel scanlines" id="crt-bezel">
               <canvas id="live-canvas" width="64" height="64"></canvas>
             </div>
-            <div class="dac-wrap" id="dac-wrap">
+            <div class="dac-panel" id="dac-panel">
               <canvas id="dac-canvas" width="160" height="160"></canvas>
-              <div class="dac-readout" id="dac-readout">Hover DAC register or pixel</div>
+              <div class="dac-info" id="dac-info">Hover DAC register or cat pixel</div>
             </div>
           </div>
-          <div class="row">
-            <span style="color:var(--muted);font-size:0.72rem;">Seeds:</span>
-            <button class="btn preset-btn" data-seed="20">#20</button>
-            <button class="btn preset-btn" data-seed="26">#26</button>
-            <button class="btn preset-btn" data-seed="18">#18</button>
-            <button class="btn preset-btn" data-seed="17">#17</button>
-            <button class="btn preset-btn" data-seed="10">#10</button>
+          <div class="row" style="justify-content:space-between;">
+            <div class="row">
+              <button class="hw-btn" id="pin-a-btn" disabled>Pin A</button>
+              <button class="hw-btn" id="pin-b-btn" disabled>Pin B</button>
+              <button class="hw-btn" id="dl-png1-btn" disabled>PNG 1x</button>
+              <button class="hw-btn" id="dl-png4-btn" disabled>PNG 4x</button>
+              <button class="hw-btn" id="dl-bmp-btn" disabled>24-bit BMP</button>
+              <button class="hw-btn" id="copy-link-btn">Copy Link</button>
+            </div>
           </div>
         </div>
 
-        <div class="crt-right">
-          <div class="crt-log" id="crt-log">C:\PERSIAN&gt; Loading PERSIAN.BIN...</div>
+        <div class="deck-ctrl">
+          <div class="lcd-box" id="crt-log">C:\PERSIAN&gt; Initializing WASM...</div>
 
-          <div class="scrubber-box">
+          <div class="telem-grid">
+            <div class="telem-cell"><div class="telem-k">Status</div><div class="telem-v" id="tel-status">—</div></div>
+            <div class="telem-cell"><div class="telem-k">Math / FPU</div><div class="telem-v" id="tel-math">INT8 · 0 FLOPS</div></div>
+            <div class="telem-cell"><div class="telem-k">386 RAM</div><div class="telem-v" id="tel-ram">—</div></div>
+            <div class="telem-cell"><div class="telem-k">Bench FID / Sim</div><div class="telem-v" id="tel-fid">—</div></div>
+          </div>
+
+          <div class="scrubber-panel">
             <div class="row">
-              <button class="btn" id="play-btn" disabled title="Shortcut: Space">Play</button>
-              <button class="btn" id="prev-step-btn" disabled title="Shortcut: Left Arrow">&lt;</button>
+              <button class="hw-btn" id="play-btn" disabled>Play</button>
+              <button class="hw-btn" id="prev-step-btn" disabled title="Left Arrow">&lt;</button>
               <input type="range" id="step-slider" min="0" max="0" value="0" disabled />
-              <button class="btn" id="next-step-btn" disabled title="Shortcut: Right Arrow">&gt;</button>
-              <button class="btn" id="speed-btn">1x</button>
-              <span id="step-readout" style="font-size:0.72rem;color:var(--muted);">-- / --</span>
+              <button class="hw-btn" id="next-step-btn" disabled title="Right Arrow">&gt;</button>
+              <button class="hw-btn" id="speed-btn">1x</button>
+              <span class="mono" id="step-readout" style="font-size:0.7rem;color:#B8B2A6;">-- / --</span>
             </div>
             <div class="filmstrip" id="filmstrip"></div>
           </div>
@@ -600,160 +496,243 @@
       </div>
 
       <!-- Evolution Race View -->
-      <div class="race-grid" id="race-grid"></div>
+      <div class="race-grid" id="view-race"></div>
 
-      <!-- 8 MB Physical RAM Map -->
-      <div class="ram-bar-wrap">
-        <div class="ram-head">
-          <span id="ram-title">8 MB 386 Physical RAM Map (0x000000 – 0x800000)</span>
-          <span id="ram-summary">—</span>
+      <!-- A/B Compare View -->
+      <div class="ab-view" id="view-ab">
+        <div class="ab-slot">
+          <span class="mono" style="font-size:0.74rem;color:var(--amber);" id="ab-label-a">Slot A (empty)</span>
+          <canvas id="ab-canvas-a" width="64" height="64"></canvas>
+        </div>
+        <div class="ab-slot">
+          <span class="mono" style="font-size:0.74rem;color:var(--green-hi);" id="ab-label-b">Slot B (empty)</span>
+          <canvas id="ab-canvas-b" width="64" height="64"></canvas>
+        </div>
+      </div>
+
+      <!-- Darkroom Contact Sheet Tray -->
+      <div class="tray-wrap">
+        <div class="tray-head">
+          <span>DARKROOM CONTACT SHEET (click to restore · [ / ] history · ★ saved)</span>
+          <span id="tray-count">0 frames</span>
+        </div>
+        <div class="tray-strip" id="tray-strip"></div>
+      </div>
+    </section>
+
+    <!-- ACT 1: EVOLUTION TIME MACHINE -->
+    <section class="act" id="evolution">
+      <div class="act-kicker">Act I · Hillclimbing Log</div>
+      <h2>Same Seed, Nineteen+ Generations</h2>
+      <p class="act-lead">
+        From 125 KB blurry blobs in <code>v1</code> to GAN-sharpened 64&times;64 portraits in <code>v19</code> and beyond — every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against the 386 INT8 C engine.
+      </p>
+
+      <div class="paper-box">
+        <div class="row" style="justify-content:space-between;margin-bottom:0.85rem;">
+          <div class="row" id="act-btns">
+            <button class="p-btn" data-ver="v1">Act 1: Proof (v1–v5)</button>
+            <button class="p-btn" data-ver="v10">Act 2: CFG + Attn (v6–v11)</button>
+            <button class="p-btn active" data-ver="v19">Act 3: 64x64 ESRGAN (v12–v19)</button>
+            <button class="p-btn" id="act4-btn" data-ver="v20" style="display:none;">Act 4: RF / DiT (v20+)</button>
+          </div>
+          <div class="row">
+            <button class="p-btn" id="evo-prev">&lt;</button>
+            <span class="mono" id="evo-ver" style="font-weight:600;min-width:34px;text-align:center;">—</span>
+            <button class="p-btn" id="evo-next">&gt;</button>
+            <input type="range" id="evo-slider" min="0" max="0" value="0" style="accent-color:var(--amber);cursor:pointer;" />
+            <button class="p-btn" id="load-in-bench-btn">Load in Bench ↑</button>
+          </div>
+        </div>
+
+        <div class="evo-grid">
+          <div>
+            <div class="split-box" id="split-box">
+              <img id="split-c" src="" alt="386 INT8 C" />
+              <div class="split-top" id="split-top" style="width:50%;">
+                <img id="split-pt" src="" alt="PyTorch FP32" />
+              </div>
+              <div class="split-line" id="split-line" style="left:50%;"></div>
+              <span class="split-tag" style="left:6px;color:#8FB4FF;">PyTorch FP32</span>
+              <span class="split-tag" style="right:6px;color:#4AE57B;">386 INT8 C</span>
+            </div>
+            <p class="mono" id="evo-stats" style="font-size:0.74rem;color:var(--ink-2);margin:0.5rem 0 0;"></p>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:0.75rem;">
+            <p id="evo-notes" style="margin:0;color:var(--ink);"></p>
+            <div class="row" style="justify-content:space-between;">
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-2);">Metric Trajectory (click point to inspect)</span>
+              <div class="row" id="chart-btns">
+                <button class="p-btn active" data-m="c_int8_fid">FID ↓</button>
+                <button class="p-btn" data-m="c_int8_sim">Sim % ↑</button>
+                <button class="p-btn" data-m="c_int8_vit_persian">P(Persian) ↑</button>
+                <button class="p-btn" data-m="c_int8_lap_var">Sharpness ↑</button>
+              </div>
+            </div>
+            <svg id="hc-chart" viewBox="0 0 560 190" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 2: INSIDE 8 MB WITH ZERO FPU -->
+    <section class="act" id="inside-8mb">
+      <div class="act-kicker">Act II · Hardware Architecture</div>
+      <h2>How Does Diffusion Fit in 8 MB With Zero FPU?</h2>
+      <p class="act-lead">
+        No 80387 coprocessor, no <code>float</code>, no <code>malloc</code> inside the sampling loop. Weights and activations share fixed static buffers calibrated to fit under the 8,192 KB MS-DOS ceiling.
+      </p>
+
+      <div class="paper-box" style="margin-bottom:1rem;">
+        <div class="row" style="justify-content:space-between;margin-bottom:0.45rem;">
+          <span class="mono" style="font-size:0.76rem;font-weight:600;" id="ram-map-title">8 MB Physical RAM Map (0x000000 – 0x800000)</span>
+          <div class="row" id="ram-preset-btns">
+            <button class="p-btn" data-ram="v1">v1 (450 KB)</button>
+            <button class="p-btn" data-ram="v10">v10 (3.5 MB)</button>
+            <button class="p-btn active" data-ram="v19">v19 (6.6 MB)</button>
+            <button class="p-btn" id="ram-v20-btn" data-ram="v20" style="display:none;">v20+</button>
+          </div>
         </div>
         <div class="ram-track" id="ram-track"></div>
-        <div class="row" style="margin-top:0.35rem;font-size:0.68rem;color:var(--muted);gap:0.75rem;">
-          <span><span style="color:#3b4252;">■</span> DOS/VGA</span>
-          <span><span style="color:#67b7d1;">■</span> PERSIAN.EXE</span>
-          <span><span style="color:#e5a93c;">■</span> Static Pool</span>
-          <span><span style="color:#5cd67a;">■</span> PERSIAN.BIN</span>
-          <span><span style="color:#24272c;">■</span> Free</span>
+        <div class="row mono" style="justify-content:space-between;font-size:0.72rem;color:var(--ink-2);margin-top:0.4rem;">
+          <span>■ DOS/VGA · ■ PERSIAN.EXE · ■ Static Pool · ■ PERSIAN.BIN · □ Free</span>
+          <span id="ram-map-summary">—</span>
         </div>
+      </div>
+
+      <div class="expl-grid">
+        <div class="paper-box">
+          <h3 style="margin:0 0 0.35rem;font-size:0.95rem;">Interactive Fixed-Point Neuron</h3>
+          <p style="margin:0 0 0.65rem;font-size:0.8rem;color:var(--ink-2);">Every 3&times;3 conv multiplies an <code>int8</code> weight by a <code>Q4.11</code> activation into an <code>int32</code> accumulator, rescales via bit-shift, and clamps to ReLU6.</p>
+          <div class="row" style="margin-bottom:0.4rem;">
+            <label class="mono" style="font-size:0.74rem;min-width:110px;">Weight w (INT8):</label>
+            <input type="range" id="n-w" min="-128" max="127" value="42" style="flex:1;accent-color:var(--amber);" />
+            <span class="mono" id="n-w-val" style="min-width:44px;text-align:right;">42</span>
+          </div>
+          <div class="row" style="margin-bottom:0.55rem;">
+            <label class="mono" style="font-size:0.74rem;min-width:110px;">Input x (Q4.11):</label>
+            <input type="range" id="n-x" min="-2048" max="2048" value="1024" style="flex:1;accent-color:var(--amber);" />
+            <span class="mono" id="n-x-val" style="min-width:54px;text-align:right;">1024</span>
+          </div>
+          <div class="mono" id="n-readout" style="background:var(--chassis);color:var(--green-hi);padding:0.5rem 0.65rem;font-size:0.74rem;line-height:1.45;"></div>
+        </div>
+
+        <div class="paper-box">
+          <h3 style="margin:0 0 0.35rem;font-size:0.95rem;">VGA Mode 13h: Fixed Cube vs Adaptive Median-Cut</h3>
+          <p style="margin:0 0 0.65rem;font-size:0.8rem;color:var(--ink-2);">Instead of banding fur into a fixed 216-color 6&times;6&times;6 cube, <code>persian386.c</code> runs an 8-level integer median-cut per cat to program all 256 6-bit VGA DAC registers.</p>
+          <div class="row" style="gap:0.85rem;align-items:center;">
+            <div style="text-align:center;">
+              <canvas id="vga-demo-cube" width="64" height="64" style="width:112px;height:112px;image-rendering:pixelated;border:1px solid var(--ink-3);background:#000;"></canvas>
+              <div class="mono" style="font-size:0.7rem;color:var(--ink-2);">Fixed 6x6x6 Cube</div>
+            </div>
+            <div style="text-align:center;">
+              <canvas id="vga-demo-mc" width="64" height="64" style="width:112px;height:112px;image-rendering:pixelated;border:1px solid var(--ink-3);background:#000;"></canvas>
+              <div class="mono" style="font-size:0.7rem;color:var(--green);">Adaptive 256 + Bayer</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="spec-4">
+        <div class="spec-item"><h3>Folded BatchNorm</h3><p>All BatchNorm scale/shift stats are folded algebraically into conv weights and biases at export time — zero runtime norm ops.</p></div>
+        <div class="spec-item"><h3>Irwin-Hall n=12 PRNG</h3><p>Summing 12 <code>xorshift32</code> uniforms on <code>[-128,127]</code> (+6 bias fix) yields exact unit-variance Gaussian noise with zero floats.</p></div>
+        <div class="spec-item"><h3>256-Entry EXP_LUT</h3><p>4&times;4 and 8&times;8 self-attention compute softmax via integer lookup in <code>round(256*exp(-k/32))</code> and a single rounded division.</p></div>
+        <div class="spec-item"><h3>NF4-blk36 Packing</h3><p>4-bit block-wise codebook packing stores 9M+ parameters inside ~5.5 MB RAM, decoded on the fly in pure integer C.</p></div>
       </div>
     </section>
 
-    <!-- INSTRUMENT 2: ITERATION WORKBENCH -->
-    <section class="inst">
-      <div class="bar">
-        <div class="row">
-          <span class="bar-title">Iteration Workbench</span>
-          <button class="btn" id="wb-prev">&lt;</button>
-          <span id="wb-ver-label" style="font-weight:700;color:var(--green);min-width:34px;text-align:center;">—</span>
-          <button class="btn" id="wb-next">&gt;</button>
-          <input type="range" id="wb-slider" min="0" max="0" value="0" style="accent-color:var(--green);cursor:pointer;" />
+    <!-- ACT 3: REAL MS-DOS HARDWARE PROOF -->
+    <section class="act" id="dos-kit">
+      <div class="act-kicker">Act III · Real Hardware Proof</div>
+      <h2>Booted in DOSBox-Staging (386, 8 MB RAM, VGA Mode 13h)</h2>
+      <p class="act-lead">
+        Captured directly from <code>PERSIAN.EXE</code> running under CWSDPMI in <code>dosbox-staging</code> with <code>cputype=386</code> and <code>memsize=8</code>. Click any plate to reproduce that exact seed live in WebAssembly.
+      </p>
+
+      <div class="dos-grid" id="dos-grid"></div>
+
+      <div class="kit-box">
+        <div>
+          <strong class="mono" style="font-size:0.82rem;">1. PERSIAN.EXE</strong>
+          <p style="margin:0.2rem 0 0.4rem;font-size:0.78rem;color:var(--ink-2);">DJGPP GCC 32-bit DPMI binary (<code>-march=i386 -mno-80387</code>).</p>
+          <a class="p-btn" href="PERSIAN.EXE" download>Download PERSIAN.EXE</a>
         </div>
-        <div class="row" id="wb-view-btns">
-          <button class="btn active" data-mode="c">386 INT8 C</button>
-          <button class="btn" data-mode="torch">PyTorch FP32</button>
-          <button class="btn" data-mode="both">Side-by-Side</button>
+        <div>
+          <strong class="mono" style="font-size:0.82rem;">2. CWSDPMI.EXE</strong>
+          <p style="margin:0.2rem 0 0.4rem;font-size:0.78rem;color:var(--ink-2);">21 KB protected-mode DPMI host for MS-DOS.</p>
+          <a class="p-btn" href="CWSDPMI.EXE" download>Download CWSDPMI.EXE</a>
         </div>
-      </div>
-
-      <div class="wb-reg">
-        <div class="wb-cell"><div class="k">Loss<span class="tip" tabindex="0" data-tip="Final training noise-prediction loss (MSE or Min-SNR-weighted MSE).">[?]</span></div><div class="v" id="st-loss">—</div></div>
-        <div class="wb-cell"><div class="k">386 Sim / FID<span class="tip" tabindex="0" data-tip="ResNet18 cosine similarity % (higher better) and Fréchet Distance (lower better) vs real Persian photos. v12+ at native 64x64.">[?]</span></div><div class="v" id="st-sim">—</div></div>
-        <div class="wb-cell"><div class="k">ViT P(Persian)<span class="tip" tabindex="0" data-tip="Mean Persian breed probability (%) from a pretrained ViT breed classifier on the 386 INT8 samples.">[?]</span></div><div class="v" id="st-vit">—</div></div>
-        <div class="wb-cell"><div class="k">lap_var / Aligned FID<span class="tip" tabindex="0" data-tip="High-frequency Laplacian sharpness (higher = crisper) and canonical eye-nose aligned FID (lower = better).">[?]</span></div><div class="v" id="st-sharp">—</div></div>
-        <div class="wb-cell"><div class="k">PERSIAN.BIN</div><div class="v" id="st-bin">—</div></div>
-        <div class="wb-cell"><div class="k">RAM / Params<span class="tip" tabindex="0" data-tip="Peak 386 runtime RAM (INT8/NF4 weights + static activation pool) inside 8 MB MS-DOS / CWSDPMI.">[?]</span></div><div class="v" id="st-ram">—</div></div>
-      </div>
-
-      <div class="wb-body">
-        <div class="wb-left">
-          <div class="wb-grid-wrap" id="wb-grid-wrap"></div>
-          <p class="wb-notes" id="wb-notes" style="margin-top:0.55rem;"></p>
-        </div>
-
-        <div class="wb-right">
-          <div>
-            <div class="row" style="justify-content:space-between;margin-bottom:0.35rem;">
-              <span style="font-size:0.74rem;color:var(--muted);">Hillclimbing Curve (click point to jump)</span>
-              <div class="row" id="chart-metric-btns">
-                <button class="btn active" data-metric="c_int8_sim">Sim %</button>
-                <button class="btn" data-metric="c_int8_fid">FID</button>
-                <button class="btn" data-metric="c_int8_aligned_fid">Aligned</button>
-                <button class="btn" data-metric="final_loss">Loss</button>
-              </div>
-            </div>
-            <svg id="hc-chart" viewBox="0 0 520 175" preserveAspectRatio="xMidYMid meet"></svg>
-          </div>
-
-          <div class="inspector">
-            <canvas id="zoom-canvas" width="64" height="64"></canvas>
-            <div style="display:flex;flex-direction:column;gap:0.35rem;font-size:0.74rem;color:var(--muted);">
-              <span id="insp-label" style="color:var(--text);font-weight:700;">Tile Inspector (seed 1)</span>
-              <div class="row">
-                <button class="btn" id="vga-toggle">VGA Mode 13h</button>
-                <button class="btn" id="diff-toggle">386 vs FP32 Diff (4x)</button>
-              </div>
-              <span id="insp-info">Click any tile in the 4x4 grid to inspect native pixels.</span>
-            </div>
-          </div>
-
-          <div>
-            <div class="row" style="justify-content:space-between;margin-bottom:0.35rem;">
-              <span style="font-size:0.74rem;color:var(--muted);">DOSBox-Staging 386 VGA Mode 13h Captures</span>
-              <span id="dos-caption" style="font-size:0.72rem;color:var(--amber);"></span>
-            </div>
-            <div style="display:flex;gap:0.6rem;align-items:flex-start;flex-wrap:wrap;">
-              <img id="dos-img" src="out/dosbox_vga.png" alt="DOSBox VGA Mode 13h" style="width:180px;height:auto;image-rendering:pixelated;border:1px solid var(--border);display:none;" onload="this.style.display='block';" />
-              <div class="dos-strip" id="dos-strip" style="flex:1;min-width:160px;"></div>
-            </div>
-          </div>
+        <div>
+          <strong class="mono" style="font-size:0.82rem;">3. PERSIAN.BIN</strong>
+          <p style="margin:0.2rem 0 0.4rem;font-size:0.78rem;color:var(--ink-2);">Active flagship weights &amp; schedule.</p>
+          <a class="p-btn" href="PERSIAN.BIN" download>Download PERSIAN.BIN</a>
         </div>
       </div>
+      <pre class="dos-cmd">C:\PERSIAN&gt; PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</pre>
     </section>
-
-    <pre><code># MS-DOS / DOSBox (8 MB RAM, 386+): copy PERSIAN.EXE, CWSDPMI.EXE, PERSIAN.BIN
-PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
 
     <footer>
-      <span><a href="https://github.com/dcower/persian386-diffusion">github.com/dcower/persian386-diffusion</a></span>
-      <span>Keys: Space replay · Left/Right step · R random · M Mode 13h</span>
+      <span>Keys: R / Space random · [ / ] history · Left / Right scrub · V Mode 13h · X Split</span>
+      <span>
+        <a href="persian386.c">persian386.c</a> ·
+        <a href="persian_wasm.c">persian_wasm.c</a> ·
+        <a href="metrics.json">metrics.json</a>
+      </span>
     </footer>
   </div>
 
   <script>
     (function () {
       const BAYER = [0, 2, 3, 1];
+      const TRAY_KEY = 'persian386_tray_v1';
       let iters = [];
-      let activeIdx = 0;
-      let viewMode = 'c';
-      let chartMetric = 'c_int8_sim';
-      let vgaMode = false;
-      let diffMode = false;
-      let selectedTile = { row: 0, col: 0 };
-
-      let crtMode = 'crt';
+      let evoIdx = 0;
+      let chartMetric = 'c_int8_fid';
+      let benchMode = 'crt';
       let dispMode = 'rgb';
       let showDac = false;
       let coatIdx = 1;
+      let pacingMs = 0;
+
+      let currentJobId = 0;
+      let currentLoadId = 0;
+      let activeModelUrl = null;
       let modelInfo = null;
-      let running = false;
       let stepFrames = [];
       let scrubIdx = 0;
       let playing = false;
       let playSpeed = 1;
       let playTimer = null;
+
       let dacPalette = null;
       let dacMap = null;
       let dacCounts = null;
       let lastDacFrame = null;
       let hoverDacIdx = -1;
-      const offscreenCache = new Map();
+
+      let tray = [];
+      let trayCursor = -1;
+      let pinA = null, pinB = null;
+      let raceAbort = false;
+      let raceTargetCanvas = null;
 
       const params = new URLSearchParams(location.search);
-      const paramVer = params.get('v');
-      let currentModelUrl = paramVer ? `models/persian_${paramVer}.bin` : null;
+      const paramModel = params.get('model') || params.get('v');
+      let requestedModelUrl = paramModel ? (paramModel.endsWith('.bin') ? paramModel : `models/persian_${paramModel}.bin`) : null;
       let initialSeed = Number(params.get('seed')) || 20;
-      if (params.get('disp')) dispMode = params.get('disp');
-      if (params.get('mode') === 'race') crtMode = 'race';
       if (params.get('coat')) coatIdx = Number(params.get('coat')) || 1;
+      if (params.get('disp')) dispMode = params.get('disp');
 
-      const worker = new Worker('persian_worker.js?v=4');
-      let workerQueue = Promise.resolve();
-      let activeLoadResolve = null;
-      let activeGenResolve = null;
-      let isRaceRun = false;
-
-      const statusEl = document.getElementById('hc-status');
-      const modelSelect = document.getElementById('model-select');
-      const seedInput = document.getElementById('seed-input');
+      const worker = new Worker('persian_worker.js?v=5');
       const liveCanvas = document.getElementById('live-canvas');
       const liveCtx = liveCanvas.getContext('2d');
       const dacCanvas = document.getElementById('dac-canvas');
       const dacCtx = dacCanvas.getContext('2d');
-      const dacWrap = document.getElementById('dac-wrap');
-      const dacReadout = document.getElementById('dac-readout');
+      const crtBezel = document.getElementById('crt-bezel');
       const logEl = document.getElementById('crt-log');
-      const crtScreen = document.getElementById('crt-screen');
+      const seedInput = document.getElementById('seed-input');
+      const modelSelect = document.getElementById('model-select');
       const stepSlider = document.getElementById('step-slider');
       const stepReadout = document.getElementById('step-readout');
       const filmstripEl = document.getElementById('filmstrip');
@@ -768,33 +747,46 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
 
       function syncUrl() {
         const m = modelSelect.value.match(/persian_(v\d+)\.bin/);
-        const ver = m ? m[1] : 'v19';
         const q = new URLSearchParams();
-        q.set('v', ver);
+        if (m) q.set('model', m[1]);
         q.set('seed', seedInput.value);
         if (coatIdx !== 1) q.set('coat', coatIdx);
         if (dispMode !== 'rgb') q.set('disp', dispMode);
-        if (crtMode !== 'crt') q.set('mode', crtMode);
         history.replaceState(null, '', '?' + q.toString());
       }
 
-      /* Authentic pure-integer 8-level median-cut 6-bit VGA Mode 13h DAC + 2x2 Bayer dither */
+      /* Instant <0.3ms Step-0 Irwin-Hall Gaussian static on main thread */
+      function renderInstantNoise(seed) {
+        let rng = ((seed >>> 0) || 1) >>> 0;
+        const xorshift = () => { rng ^= (rng << 13) >>> 0; rng ^= rng >>> 17; rng ^= (rng << 5) >>> 0; return rng >>> 0; };
+        const rgb = new Uint8ClampedArray(32 * 32 * 3);
+        const vals = new Int16Array(3072);
+        for (let i = 0; i < 3072; i++) {
+          let s = 6;
+          for (let k = 0; k < 12; k++) s += (xorshift() & 0xFF) - 128;
+          vals[i] = s;
+        }
+        for (let i = 0; i < 1024; i++) {
+          for (let c = 0; c < 3; c++) {
+            let v = ((vals[c * 1024 + i] + 256) * 255) >> 9;
+            rgb[i * 3 + c] = v < 0 ? 0 : (v > 255 ? 255 : v);
+          }
+        }
+        renderFrame({ step: 0, total: modelInfo ? modelInfo.ddim_steps : 50, size: 32, rgb, tag: 'Step 0 Static', shortTag: '0' });
+      }
+
+      /* Authentic 8-level median-cut 6-bit VGA Mode 13h DAC + 2x2 Bayer dither */
       function quantizeMedianCutVga(rgb, sz) {
         const plane = sz * sz;
-        const pixR = new Uint8Array(plane);
-        const pixG = new Uint8Array(plane);
-        const pixB = new Uint8Array(plane);
+        const pixR = new Uint8Array(plane), pixG = new Uint8Array(plane), pixB = new Uint8Array(plane);
         const pixIdx = new Uint16Array(plane);
         for (let y = 0; y < sz; y++) {
           for (let x = 0; x < sz; x++) {
-            const i = y * sz + x;
-            const d = BAYER[(y & 1) * 2 + (x & 1)] * 64;
-            let r = Math.floor((rgb[i * 3] * 63 + d) / 255);
-            let g = Math.floor((rgb[i * 3 + 1] * 63 + d) / 255);
-            let b = Math.floor((rgb[i * 3 + 2] * 63 + d) / 255);
-            pixR[i] = r > 63 ? 63 : r;
-            pixG[i] = g > 63 ? 63 : g;
-            pixB[i] = b > 63 ? 63 : b;
+            const i = y * sz + x, d = BAYER[(y & 1) * 2 + (x & 1)] * 64;
+            const r = Math.floor((rgb[i * 3] * 63 + d) / 255);
+            const g = Math.floor((rgb[i * 3 + 1] * 63 + d) / 255);
+            const b = Math.floor((rgb[i * 3 + 2] * 63 + d) / 255);
+            pixR[i] = r > 63 ? 63 : r; pixG[i] = g > 63 ? 63 : g; pixB[i] = b > 63 ? 63 : b;
             pixIdx[i] = i;
           }
         }
@@ -804,7 +796,6 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         bLo[0] = 0; bHi[0] = plane;
         let nBuckets = 1;
         const cnt = new Int32Array(64), pos = new Int32Array(64);
-
         for (let lvl = 0; lvl < 8; lvl++) {
           const cur = nBuckets;
           for (let b = 0; b < cur; b++) {
@@ -829,23 +820,16 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
             for (let i = lo; i < hi; i++) {
               pixR[i] = tmpR[i]; pixG[i] = tmpG[i]; pixB[i] = tmpB[i]; pixIdx[i] = tmpI[i];
             }
-            bLo[b] = lo; bHi[b] = mid;
-            bLo[nBuckets] = mid; bHi[nBuckets] = hi;
+            bLo[b] = lo; bHi[b] = mid; bLo[nBuckets] = mid; bHi[nBuckets] = hi;
             nBuckets++;
           }
         }
-
-        const palette = new Uint8Array(256 * 3);
-        const mapped = new Uint8Array(plane);
-        const counts = new Int32Array(256);
+        const palette = new Uint8Array(256 * 3), mapped = new Uint8Array(plane), counts = new Int32Array(256);
         for (let b = 0; b < 256; b++) {
           const lo = bLo[b], hi = bHi[b], c = hi - lo;
           counts[b] = c;
           let sr = 0, sg = 0, sb = 0;
-          for (let i = lo; i < hi; i++) {
-            sr += pixR[i]; sg += pixG[i]; sb += pixB[i];
-            mapped[pixIdx[i]] = b;
-          }
+          for (let i = lo; i < hi; i++) { sr += pixR[i]; sg += pixG[i]; sb += pixB[i]; mapped[pixIdx[i]] = b; }
           if (c > 0) {
             palette[b * 3] = Math.floor(sr / c);
             palette[b * 3 + 1] = Math.floor(sg / c);
@@ -857,8 +841,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
 
       function renderDacSwatch() {
         if (!dacPalette) return;
-        const img = dacCtx.createImageData(160, 160);
-        const d = img.data;
+        const img = dacCtx.createImageData(160, 160), d = img.data;
         for (let idx = 0; idx < 256; idx++) {
           const gx = idx & 15, gy = idx >> 4;
           const r = Math.round(dacPalette[idx * 3] * 255 / 63);
@@ -869,10 +852,8 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
             for (let px = 0; px < 10; px++) {
               const o = ((gy * 10 + py) * 160 + (gx * 10 + px)) * 4;
               if (hi && (px === 0 || px === 9 || py === 0 || py === 9)) {
-                d[o] = 92; d[o + 1] = 214; d[o + 2] = 122; d[o + 3] = 255;
-              } else {
-                d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
-              }
+                d[o] = 217; d[o + 1] = 93; d[o + 2] = 36; d[o + 3] = 255;
+              } else { d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255; }
             }
           }
         }
@@ -892,18 +873,14 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           liveCanvas.style.width = '';
           liveCanvas.style.height = '';
         }
-        const useVga = dispMode !== 'rgb' || showDac;
-        if (useVga && lastDacFrame !== frame) {
+        if ((dispMode !== 'rgb' || showDac) && lastDacFrame !== frame) {
           const q = quantizeMedianCutVga(rgb, size);
-          dacPalette = q.palette;
-          dacMap = q.mapped;
-          dacCounts = q.counts;
+          dacPalette = q.palette; dacMap = q.mapped; dacCounts = q.counts;
           lastDacFrame = frame;
         }
         if (showDac && dacPalette) renderDacSwatch();
-        const img = liveCtx.createImageData(size, size);
-        const d = img.data;
-        const hw = size * size;
+
+        const img = liveCtx.createImageData(size, size), d = img.data, hw = size * size;
         for (let i = 0; i < hw; i++) {
           let r, g, b;
           if (dispMode !== 'rgb') {
@@ -914,27 +891,62 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           } else {
             r = rgb[i * 3]; g = rgb[i * 3 + 1]; b = rgb[i * 3 + 2];
           }
-          if (hoverDacIdx >= 0 && dacMap && dacMap[i] !== hoverDacIdx) {
-            r = r >> 2; g = g >> 2; b = b >> 2;
-          }
+          if (hoverDacIdx >= 0 && dacMap && dacMap[i] !== hoverDacIdx) { r >>= 2; g >>= 2; b >>= 2; }
           d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
         }
         liveCtx.putImageData(img, 0, 0);
       }
 
       function drawRgbToCanvas(cvs, rgb, size) {
-        cvs.width = size;
-        cvs.height = size;
-        const c = cvs.getContext('2d');
-        const img = c.createImageData(size, size);
-        const d = img.data;
+        cvs.width = size; cvs.height = size;
+        const c = cvs.getContext('2d'), img = c.createImageData(size, size), d = img.data;
         for (let i = 0; i < size * size; i++) {
-          d[i * 4] = rgb[i * 3];
-          d[i * 4 + 1] = rgb[i * 3 + 1];
-          d[i * 4 + 2] = rgb[i * 3 + 2];
-          d[i * 4 + 3] = 255;
+          d[i * 4] = rgb[i * 3]; d[i * 4 + 1] = rgb[i * 3 + 1]; d[i * 4 + 2] = rgb[i * 3 + 2]; d[i * 4 + 3] = 255;
         }
         c.putImageData(img, 0, 0);
+      }
+
+      function updateVgaDemo(frame) {
+        if (!frame) return;
+        const { rgb, size } = frame;
+        const cCube = document.getElementById('vga-demo-cube');
+        const cMc = document.getElementById('vga-demo-mc');
+        cCube.width = size; cCube.height = size;
+        cMc.width = size; cMc.height = size;
+        const ctxCube = cCube.getContext('2d'), imgCube = ctxCube.createImageData(size, size);
+        for (let i = 0; i < size * size; i++) {
+          imgCube.data[i * 4] = Math.round(rgb[i * 3] / 51) * 51;
+          imgCube.data[i * 4 + 1] = Math.round(rgb[i * 3 + 1] / 51) * 51;
+          imgCube.data[i * 4 + 2] = Math.round(rgb[i * 3 + 2] / 51) * 51;
+          imgCube.data[i * 4 + 3] = 255;
+        }
+        ctxCube.putImageData(imgCube, 0, 0);
+        const q = quantizeMedianCutVga(rgb, size);
+        const ctxMc = cMc.getContext('2d'), imgMc = ctxMc.createImageData(size, size);
+        for (let i = 0; i < size * size; i++) {
+          const bi = q.mapped[i];
+          imgMc.data[i * 4] = Math.round(q.palette[bi * 3] * 255 / 63);
+          imgMc.data[i * 4 + 1] = Math.round(q.palette[bi * 3 + 1] * 255 / 63);
+          imgMc.data[i * 4 + 2] = Math.round(q.palette[bi * 3 + 2] * 255 / 63);
+          imgMc.data[i * 4 + 3] = 255;
+        }
+        ctxMc.putImageData(imgMc, 0, 0);
+      }
+
+      function solverLabel(info) {
+        if (!info) return 'DDIM';
+        if (info.binVer === 4) return 'DiT+VAE';
+        if (info.binVer === 3) return info.ddim_steps <= 12 ? `${info.ddim_steps}-Step RF` : 'RF-Heun';
+        if (info.ddim_steps <= 12) return '8-Step RF';
+        return 'DDIM';
+      }
+
+      function mathLabel(info) {
+        if (!info) return 'INT8 · 0 FLOPS';
+        if (info.binVer === 4) return 'Latent DiT · 0 FLOPS';
+        if (info.binVer === 3) return 'NF4-blk36 RF · 0 FLOPS';
+        if (info.flags & 8) return 'INT8 + Q4.11 · 0 FLOPS';
+        return 'INT8 + Q8.8 · 0 FLOPS';
       }
 
       function updateScrubberUI() {
@@ -946,10 +958,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         document.getElementById('play-btn').disabled = dis;
         document.getElementById('prev-step-btn').disabled = dis;
         document.getElementById('next-step-btn').disabled = dis;
-        if (!n) {
-          stepReadout.textContent = '-- / --';
-          return;
-        }
+        if (!n) { stepReadout.textContent = '-- / --'; return; }
         const f = stepFrames[scrubIdx];
         stepReadout.textContent = `${f.tag} (${scrubIdx + 1}/${n})`;
         renderFrame(f);
@@ -961,8 +970,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
       function buildFilmstrip() {
         const n = stepFrames.length;
         if (!n) { filmstripEl.innerHTML = ''; return; }
-        const picks = [];
-        const slots = Math.min(8, n);
+        const picks = [], slots = Math.min(8, n);
         for (let i = 0; i < slots; i++) {
           const idx = slots === 1 ? 0 : Math.round((i / (slots - 1)) * (n - 1));
           if (!picks.includes(idx)) picks.push(idx);
@@ -973,11 +981,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         filmstripEl.querySelectorAll('.film-cell').forEach(el => {
           const idx = Number(el.dataset.idx);
           drawRgbToCanvas(el.querySelector('canvas'), stepFrames[idx].rgb, stepFrames[idx].size);
-          el.addEventListener('click', () => {
-            stopPlayback();
-            scrubIdx = idx;
-            updateScrubberUI();
-          });
+          el.addEventListener('click', () => { stopPlayback(); scrubIdx = idx; updateScrubberUI(); });
         });
       }
 
@@ -994,7 +998,7 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         playing = true;
         document.getElementById('play-btn').textContent = 'Pause';
         if (scrubIdx >= stepFrames.length - 1) scrubIdx = 0;
-        const ms = playSpeed === 1 ? 90 : 320;
+        const ms = playSpeed === 1 ? 85 : 300;
         playTimer = setInterval(() => {
           scrubIdx++;
           if (scrubIdx >= stepFrames.length) {
@@ -1007,53 +1011,82 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         }, ms);
       }
 
-      function solverLabel(info) {
-        if (!info) return 'DDIM';
-        if (info.binVer === 4) return 'DiT+VAE';
-        if (info.binVer === 3) return info.ddim_steps <= 12 ? `${info.ddim_steps}-Step RF` : 'RF-Heun';
-        if (info.ddim_steps <= 12) return '8-Step RF';
-        return 'DDIM';
+      /* Darkroom Contact Sheet Tray */
+      function addToTray(item) {
+        tray.unshift(item);
+        if (tray.length > 16) {
+          const idx = tray.findLastIndex(x => !x.pinned);
+          tray.splice(idx >= 0 ? idx : tray.length - 1, 1);
+        }
+        trayCursor = 0;
+        renderTray();
       }
 
-      function updateRamBar(binKb, ramKb, isNf4, isStream, verLabel) {
-        const dosKb = 420;
-        const exeKb = 260;
-        const poolKb = Math.max(0, (ramKb || 450) - (binKb || 125));
-        const wtKb = binKb || 125;
-        const usedKb = dosKb + exeKb + poolKb + wtKb;
-        const freeKb = Math.max(0, 8192 - usedKb);
-        const segs = [
-          { name: 'DOS / BIOS / VGA', kb: dosKb, color: '#3b4252' },
-          { name: 'PERSIAN.EXE', kb: exeKb, color: '#67b7d1' },
-          { name: 'Static Activation Pool (buf_s1..s3, g_pool)', kb: poolKb, color: '#e5a93c' },
-          { name: `PERSIAN.BIN (${isNf4 ? 'NF4-blk36 4-bit' : 'INT8'}${isStream ? ', disk-streamed' : ''})`, kb: wtKb, color: '#5cd67a' },
-          { name: 'Free 8MB Headroom', kb: freeKb, color: '#16191f' }
-        ];
-        document.getElementById('ram-title').textContent = `8 MB 386 Physical RAM Map (0x000000 – 0x800000)${verLabel ? ' — ' + verLabel : ''}`;
-        document.getElementById('ram-track').innerHTML = segs.map(s => {
-          const pct = (s.kb / 8192) * 100;
-          return `<div class="ram-seg" style="width:${pct.toFixed(2)}%;background:${s.color};" title="${esc(s.name)}: ${Math.round(s.kb)} KB (${pct.toFixed(1)}%)"></div>`;
-        }).join('');
-        document.getElementById('ram-summary').textContent =
-          `${Math.round(usedKb)} KB / 8,192 KB (${(usedKb / 1024).toFixed(2)} MB) · ${Math.round(freeKb)} KB free`;
+      function renderTray() {
+        const el = document.getElementById('tray-strip');
+        document.getElementById('tray-count').textContent = `${tray.length} frame${tray.length === 1 ? '' : 's'}`;
+        el.innerHTML = tray.map((t, i) => `
+          <div class="tray-item${i === trayCursor ? ' active' : ''}" data-idx="${i}" title="${esc(t.ver)} · seed ${t.seed}">
+            <button class="tray-pin${t.pinned ? ' pinned' : ''}" data-pin="${i}" title="Pin favorite">★</button>
+            <canvas></canvas>
+            <div class="t-meta"><span>${esc(t.ver)}</span><span>#${t.seed}</span></div>
+          </div>
+        `).join('');
+        el.querySelectorAll('.tray-item').forEach(node => {
+          const i = Number(node.dataset.idx), item = tray[i];
+          drawRgbToCanvas(node.querySelector('canvas'), item.finalFrame.rgb, item.finalFrame.size);
+          node.addEventListener('click', (e) => {
+            if (e.target.dataset.pin != null) {
+              item.pinned = !item.pinned;
+              renderTray();
+              return;
+            }
+            restoreFromTray(i);
+          });
+        });
       }
 
-      function findIterByModelUrl(url) {
-        const m = url.match(/persian_(v\d+)\.bin/);
-        if (!m) return null;
-        return iters.find(it => (it.id || it.version) === m[1]) || null;
+      function restoreFromTray(i) {
+        if (i < 0 || i >= tray.length) return;
+        stopPlayback();
+        trayCursor = i;
+        const item = tray[i];
+        seedInput.value = item.seed;
+        stepFrames = item.frames.slice();
+        scrubIdx = stepFrames.length - 1;
+        buildFilmstrip();
+        updateScrubberUI();
+        updateVgaDemo(item.finalFrame);
+        document.getElementById('pin-a-btn').disabled = false;
+        document.getElementById('pin-b-btn').disabled = false;
+        document.getElementById('dl-png1-btn').disabled = false;
+        document.getElementById('dl-png4-btn').disabled = false;
+        document.getElementById('dl-bmp-btn').disabled = false;
+        renderTray();
       }
+
+      /* Worker Messaging & Instant Preemption */
+      let pendingLoadResolve = null;
+      let pendingGenResolve = null;
+      let isRaceRun = false;
 
       worker.onmessage = (e) => {
         const m = e.data;
         if (m.type === 'loaded') {
+          if (m.loadId && m.loadId !== currentLoadId) return;
           modelInfo = m;
+          activeModelUrl = m.url;
           document.getElementById('coat-bar').style.display = m.coat_cond ? 'flex' : 'none';
-          const it = findIterByModelUrl(m.url);
-          if (it) updateRamBar(it.bin_kb, it.ram_kb, m.binVer === 3, (m.flags & 4) && m.binVer === 3, it.id);
-          else updateRamBar(m.bytes / 1024, Math.round(m.bytes / 1024) + 750, m.binVer === 3, false, '');
-          if (activeLoadResolve) { const r = activeLoadResolve; activeLoadResolve = null; r(m); }
-        } else if (m.type === 'step') {
+          document.getElementById('tel-math').textContent = mathLabel(m);
+          const it = iters.find(x => m.url.includes(`_${x.id}.bin`));
+          const ramKb = it ? it.ram_kb : (Math.round(m.bytes / 1024) + 750);
+          document.getElementById('tel-ram').textContent = `${(ramKb / 1024).toFixed(2)} / 8.00 MB`;
+          document.getElementById('tel-fid').textContent = it && it.c_int8_fid != null ? `${it.c_int8_fid.toFixed(1)} / ${it.c_int8_sim.toFixed(1)}%` : '—';
+          if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(m); }
+          return;
+        }
+        if (m.type === 'step') {
+          if (m.jobId !== currentJobId) return;
           if (isRaceRun) {
             if (raceTargetCanvas) drawRgbToCanvas(raceTargetCanvas, m.rgb, m.size);
             return;
@@ -1061,238 +1094,319 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           const lbl = solverLabel(modelInfo);
           const f = {
             step: m.step, total: m.total, size: m.size,
-            rgb: new Uint8ClampedArray(m.rgb),
-            elapsedMs: m.elapsedMs,
-            tag: `${lbl} ${String(m.step).padStart(2, '0')}/${m.total}`,
+            rgb: new Uint8ClampedArray(m.rgb), elapsedMs: m.elapsedMs,
+            tag: m.step === 0 ? 'Step 0 Static' : `${lbl} ${String(m.step).padStart(2, '0')}/${m.total}`,
             shortTag: `${m.step}`
           };
           stepFrames.push(f);
           scrubIdx = stepFrames.length - 1;
           updateScrubberUI();
-          logEl.textContent =
-            `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN${modelInfo.coat_cond ? ' ' + coatIdx : ''}\n` +
-            `${lbl} Step ${String(m.step).padStart(2, '0')}/${m.total} (${(m.elapsedMs / 1000).toFixed(1)}s)`;
-        } else if (m.type === 'sr_start') {
-          if (!isRaceRun) {
-            logEl.textContent =
-              `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\n` +
-              `Running ${modelInfo.out_size}x${modelInfo.out_size} refiner / decoder...`;
-          }
-        } else if (m.type === 'done') {
+          document.getElementById('tel-status').textContent = `${m.step}/${m.total} · ${m.elapsedMs}ms`;
+          logEl.textContent = `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\n${lbl} Step ${String(m.step).padStart(2, '0')}/${m.total} (${(m.elapsedMs / 1000).toFixed(2)}s)`;
+          return;
+        }
+        if (m.type === 'sr_start') {
+          if (m.jobId !== currentJobId || isRaceRun) return;
+          document.getElementById('tel-status').textContent = `SR ${modelInfo.out_size}p`;
+          logEl.textContent = `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\nRefining to ${modelInfo.out_size}x${modelInfo.out_size}...`;
+          return;
+        }
+        if (m.type === 'done') {
+          if (m.jobId !== currentJobId) return;
           if (isRaceRun) {
             if (raceTargetCanvas) drawRgbToCanvas(raceTargetCanvas, m.rgb, m.size);
-            if (activeGenResolve) { const r = activeGenResolve; activeGenResolve = null; r(m); }
+            if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(m); }
             return;
           }
+          document.getElementById('status-led').classList.remove('busy');
+          document.getElementById('stop-btn').disabled = true;
           const lbl = solverLabel(modelInfo);
-          stepFrames.push({
+          const finalF = {
             step: modelInfo.ddim_steps + 1, total: modelInfo.ddim_steps, size: m.size,
-            rgb: new Uint8ClampedArray(m.rgb),
-            elapsedMs: m.elapsedMs,
-            tag: `${m.size}x${m.size} Final`,
-            shortTag: `${m.size}p`
-          });
+            rgb: new Uint8ClampedArray(m.rgb), elapsedMs: m.elapsedMs,
+            tag: `${m.size}x${m.size} Final`, shortTag: `${m.size}p`
+          };
+          stepFrames.push(finalF);
           scrubIdx = stepFrames.length - 1;
           buildFilmstrip();
           updateScrubberUI();
-          running = false;
-          document.getElementById('stop-btn').disabled = true;
-          document.getElementById('dl-1x-btn').disabled = false;
-          document.getElementById('dl-4x-btn').disabled = false;
+          updateVgaDemo(finalF);
+          document.getElementById('pin-a-btn').disabled = false;
+          document.getElementById('pin-b-btn').disabled = false;
+          document.getElementById('dl-png1-btn').disabled = false;
+          document.getElementById('dl-png4-btn').disabled = false;
+          document.getElementById('dl-bmp-btn').disabled = false;
+
           const est386 = Math.round((m.elapsedMs / 1000) * 18);
-          logEl.textContent =
-            `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\n` +
-            `Complete: ${m.size}x${m.size} ${lbl} in ${(m.elapsedMs / 1000).toFixed(2)}s WASM (~${est386}s on 386DX-33)`;
-          if (activeGenResolve) { const r = activeGenResolve; activeGenResolve = null; r(m); }
-        } else if (m.type === 'cancelled') {
-          running = false;
-          document.getElementById('stop-btn').disabled = true;
-          if (activeGenResolve) { const r = activeGenResolve; activeGenResolve = null; r(null); }
-        } else if (m.type === 'error') {
-          running = false;
-          document.getElementById('stop-btn').disabled = true;
+          const speedup = m.elapsedMs > 0 ? Math.round((est386 * 1000) / m.elapsedMs) : 1;
+          document.getElementById('tel-status').textContent = `${m.size}p · ${(m.elapsedMs / 1000).toFixed(2)}s`;
+          logEl.textContent = `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\nDone: ${m.size}x${m.size} ${lbl} in ${(m.elapsedMs / 1000).toFixed(2)}s (Est. 386DX-33: ~${est386}s · ${speedup}x faster)`;
+
+          const vm = activeModelUrl ? activeModelUrl.match(/persian_(v\d+)\.bin/) : null;
+          addToTray({
+            ver: vm ? vm[1] : 'v19',
+            seed: Number(seedInput.value),
+            finalFrame: finalF,
+            frames: stepFrames.slice(),
+            pinned: false
+          });
+          if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(m); }
+          return;
+        }
+        if (m.type === 'error') {
+          document.getElementById('status-led').classList.remove('busy');
           logEl.textContent = `Error: ${m.error}`;
-          if (activeLoadResolve) { const r = activeLoadResolve; activeLoadResolve = null; r(null); }
-          if (activeGenResolve) { const r = activeGenResolve; activeGenResolve = null; r(null); }
+          if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(null); }
+          if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(null); }
         }
       };
 
-      function loadModelInWorker(url) {
+      async function ensureModelLoaded(url) {
+        if (modelInfo && activeModelUrl === url) return modelInfo;
+        const loadId = ++currentLoadId;
+        logEl.textContent = `C:\\PERSIAN> Loading ${url}...`;
         return new Promise(resolve => {
-          activeLoadResolve = resolve;
-          worker.postMessage({ type: 'load', url });
+          pendingLoadResolve = resolve;
+          worker.postMessage({ type: 'load', loadId, url });
         });
       }
 
-      function genInWorker(seed, classIdx) {
-        return new Promise(resolve => {
-          activeGenResolve = resolve;
-          worker.postMessage({ type: 'generate', seed, classIdx });
-        });
-      }
-
-      function runSingleCrt(url, seed) {
+      async function startSingleJob(url, seed, preemptFrom) {
         stopPlayback();
         syncUrl();
-        if (running) worker.postMessage({ type: 'cancel' });
-        workerQueue = workerQueue.then(async () => {
-          isRaceRun = false;
-          running = true;
-          stepFrames = [];
-          scrubIdx = 0;
-          buildFilmstrip();
-          updateScrubberUI();
-          document.getElementById('stop-btn').disabled = false;
-          document.getElementById('dl-1x-btn').disabled = true;
-          document.getElementById('dl-4x-btn').disabled = true;
-          if (!modelInfo || modelInfo.url !== url) {
-            logEl.textContent = `C:\\PERSIAN> Loading ${url}...`;
-            const loaded = await loadModelInWorker(url);
-            if (!loaded) return;
-          }
-          await genInWorker(seed, modelInfo.coat_cond ? coatIdx : null);
-        });
+        isRaceRun = false;
+        raceAbort = true;
+        const jobId = ++currentJobId;
+        stepFrames = [];
+        scrubIdx = 0;
+        buildFilmstrip();
+        document.getElementById('status-led').classList.add('busy');
+        document.getElementById('stop-btn').disabled = false;
+        crtBezel.classList.add('flash');
+        setTimeout(() => crtBezel.classList.remove('flash'), 120);
+
+        renderInstantNoise(seed);
+        if (preemptFrom) {
+          logEl.textContent = `PREEMPTED #${preemptFrom} -> #${seed}\nC:\\PERSIAN> PERSIAN.EXE ${seed} CAT.BMP PERSIAN.BIN`;
+        }
+
+        const m = await ensureModelLoaded(url);
+        if (!m || jobId !== currentJobId) return;
+        worker.postMessage({ type: 'generate', jobId, seed, classIdx: m.coat_cond ? coatIdx : null });
       }
 
-      let raceTargetCanvas = null;
-      let raceAbort = false;
+      function triggerRandom() {
+        const prev = document.getElementById('status-led').classList.contains('busy') ? seedInput.value : null;
+        const nextSeed = Math.floor(Math.random() * 99999) + 1;
+        seedInput.value = nextSeed;
+        setBenchMode('crt');
+        startSingleJob(modelSelect.value, nextSeed, prev);
+      }
 
-      function runEvolutionRace(seed) {
+      function setBenchMode(mode) {
+        benchMode = mode;
+        document.getElementById('mode-crt-btn').classList.toggle('active', mode === 'crt');
+        document.getElementById('mode-race-btn').classList.toggle('active', mode === 'race');
+        document.getElementById('mode-ab-btn').classList.toggle('active', mode === 'ab');
+        document.getElementById('view-crt').style.display = mode === 'crt' ? 'grid' : 'none';
+        document.getElementById('view-race').classList.toggle('open', mode === 'race');
+        document.getElementById('view-ab').classList.toggle('open', mode === 'ab');
+      }
+
+      async function runRace(items, labelFn) {
         stopPlayback();
-        syncUrl();
         raceAbort = false;
-        if (running) worker.postMessage({ type: 'cancel' });
+        isRaceRun = true;
+        const grid = document.getElementById('view-race');
+        grid.innerHTML = items.map((it, idx) =>
+          `<div class="race-cell" data-idx="${idx}"><canvas id="race-c-${idx}" width="64" height="64"></canvas><div class="race-meta"><strong>${esc(labelFn(it))}</strong><span id="race-t-${idx}">queued</span></div></div>`
+        ).join('');
+        grid.querySelectorAll('.race-cell').forEach(el => {
+          el.addEventListener('click', () => {
+            const it = items[Number(el.dataset.idx)];
+            if (it.url) modelSelect.value = it.url;
+            if (it.seed) seedInput.value = it.seed;
+            if (it.coat != null) coatIdx = it.coat;
+            setBenchMode('crt');
+            startSingleJob(modelSelect.value, Number(seedInput.value), null);
+          });
+        });
+
+        document.getElementById('status-led').classList.add('busy');
+        document.getElementById('stop-btn').disabled = false;
+        for (let idx = 0; idx < items.length; idx++) {
+          if (raceAbort) break;
+          const it = items[idx];
+          const tEl = document.getElementById(`race-t-${idx}`);
+          raceTargetCanvas = document.getElementById(`race-c-${idx}`);
+          if (tEl) tEl.textContent = 'loading';
+          const m = await ensureModelLoaded(it.url);
+          if (!m || raceAbort) break;
+          const jobId = ++currentJobId;
+          if (tEl) tEl.textContent = `${m.out_size}p...`;
+          const res = await new Promise(resolve => {
+            pendingGenResolve = resolve;
+            worker.postMessage({ type: 'generate', jobId, seed: it.seed, classIdx: it.coat != null ? it.coat : (m.coat_cond ? coatIdx : null) });
+          });
+          if (res && tEl) tEl.textContent = `${res.size}p · ${(res.elapsedMs / 1000).toFixed(2)}s`;
+        }
+        isRaceRun = false;
+        document.getElementById('status-led').classList.remove('busy');
+        document.getElementById('stop-btn').disabled = true;
+      }
+
+      /* Bench Controls */
+      document.getElementById('random-btn').addEventListener('click', triggerRandom);
+      document.getElementById('gen-btn').addEventListener('click', () => {
+        setBenchMode('crt');
+        startSingleJob(modelSelect.value, Number(seedInput.value) || 1, null);
+      });
+      document.getElementById('stop-btn').addEventListener('click', () => {
+        raceAbort = true;
+        currentJobId++;
+        worker.postMessage({ type: 'cancel' });
+        document.getElementById('status-led').classList.remove('busy');
+        document.getElementById('stop-btn').disabled = true;
+      });
+      modelSelect.addEventListener('change', () => {
+        setBenchMode('crt');
+        startSingleJob(modelSelect.value, Number(seedInput.value) || 20, null);
+      });
+      document.getElementById('mode-crt-btn').addEventListener('click', () => setBenchMode('crt'));
+      document.getElementById('mode-ab-btn').addEventListener('click', () => setBenchMode('ab'));
+      document.getElementById('mode-race-btn').addEventListener('click', () => {
+        setBenchMode('race');
+        const s = Number(seedInput.value) || 20;
         const milestones = ['v1', 'v5', 'v10', 'v17', 'v19'];
         ['v20', 'v21', 'v22', 'v23', 'v24', 'v25'].forEach(v => {
           if (Array.from(modelSelect.options).some(o => o.value.includes(`_${v}.bin`))) milestones.push(v);
         });
-        const grid = document.getElementById('race-grid');
-        grid.innerHTML = milestones.map(v =>
-          `<div class="race-cell" data-ver="${v}"><canvas id="race-c-${v}" width="64" height="64"></canvas><div class="race-meta"><strong>${v}</strong><span id="race-t-${v}">queued</span></div></div>`
-        ).join('');
-        grid.querySelectorAll('.race-cell').forEach(el => {
-          el.addEventListener('click', () => {
-            const v = el.dataset.ver;
-            modelSelect.value = `models/persian_${v}.bin`;
-            setCrtMode('crt');
-            runSingleCrt(modelSelect.value, seed);
-          });
-        });
-        workerQueue = workerQueue.then(async () => {
-          isRaceRun = true;
-          running = true;
-          document.getElementById('stop-btn').disabled = false;
-          for (const v of milestones) {
-            if (raceAbort) break;
-            const url = `models/persian_${v}.bin`;
-            const tEl = document.getElementById(`race-t-${v}`);
-            raceTargetCanvas = document.getElementById(`race-c-${v}`);
-            if (tEl) tEl.textContent = 'loading...';
-            const loaded = await loadModelInWorker(url);
-            if (!loaded || raceAbort) break;
-            if (tEl) tEl.textContent = `${loaded.out_size}p...`;
-            const res = await genInWorker(seed, loaded.coat_cond ? coatIdx : null);
-            if (res && tEl) tEl.textContent = `${res.size}p · ${(res.elapsedMs / 1000).toFixed(2)}s`;
-          }
-          running = false;
-          isRaceRun = false;
-          document.getElementById('stop-btn').disabled = true;
-        });
-      }
-
-      function setCrtMode(mode) {
-        crtMode = mode;
-        document.getElementById('mode-crt-btn').classList.toggle('active', mode === 'crt');
-        document.getElementById('mode-race-btn').classList.toggle('active', mode === 'race');
-        document.getElementById('crt-single-view').style.display = mode === 'crt' ? 'grid' : 'none';
-        document.getElementById('race-grid').classList.toggle('open', mode === 'race');
-        syncUrl();
-      }
-
-      function triggerRun() {
-        const s = Number(seedInput.value) || 1;
-        seedInput.value = s;
-        if (crtMode === 'race') runEvolutionRace(s);
-        else runSingleCrt(modelSelect.value, s);
-      }
-
-      /* Event bindings for Console */
-      document.getElementById('mode-crt-btn').addEventListener('click', () => setCrtMode('crt'));
-      document.getElementById('mode-race-btn').addEventListener('click', () => { setCrtMode('race'); triggerRun(); });
-      document.getElementById('gen-btn').addEventListener('click', triggerRun);
-      document.getElementById('rand-btn').addEventListener('click', () => {
-        seedInput.value = Math.floor(Math.random() * 99999) + 1;
-        triggerRun();
+        runRace(milestones.map(v => ({ ver: v, url: `models/persian_${v}.bin`, seed: s })), it => it.ver);
       });
-      document.getElementById('stop-btn').addEventListener('click', () => {
-        raceAbort = true;
-        worker.postMessage({ type: 'cancel' });
+      document.getElementById('burst-btn').addEventListener('click', () => {
+        setBenchMode('race');
+        const base = Number(seedInput.value) || 20;
+        const items = [0, 1, 2, 3].map(k => ({ url: modelSelect.value, seed: base + k }));
+        runRace(items, it => `#${it.seed}`);
       });
-      modelSelect.addEventListener('change', triggerRun);
-      document.querySelectorAll('.preset-btn').forEach(b => {
-        b.addEventListener('click', () => { seedInput.value = b.dataset.seed; triggerRun(); });
+
+      document.getElementById('clock-wasm-btn').addEventListener('click', (e) => {
+        pacingMs = 0;
+        e.target.classList.add('active');
+        document.getElementById('clock-386-btn').classList.remove('amber-active');
+        worker.postMessage({ type: 'set_pacing', ms: 0 });
       });
-      document.querySelectorAll('#disp-mode-btns .btn').forEach(b => {
+      document.getElementById('clock-386-btn').addEventListener('click', (e) => {
+        pacingMs = 180;
+        e.target.classList.add('amber-active');
+        document.getElementById('clock-wasm-btn').classList.remove('active');
+        worker.postMessage({ type: 'set_pacing', ms: 180 });
+      });
+      document.getElementById('scanline-btn').addEventListener('click', (e) => {
+        e.target.classList.toggle('active', crtBezel.classList.toggle('scanlines'));
+      });
+      document.getElementById('dac-btn').addEventListener('click', (e) => {
+        showDac = !showDac;
+        e.target.classList.toggle('active', showDac);
+        document.getElementById('dac-panel').classList.toggle('open', showDac);
+        if (stepFrames[scrubIdx]) renderFrame(stepFrames[scrubIdx]);
+      });
+      document.querySelectorAll('#disp-mode-btns .hw-btn').forEach(b => {
         b.addEventListener('click', () => {
           dispMode = b.dataset.disp;
-          document.querySelectorAll('#disp-mode-btns .btn').forEach(x => x.classList.toggle('active', x === b));
-          crtScreen.classList.toggle('mode13', dispMode === 'mode13');
+          document.querySelectorAll('#disp-mode-btns .hw-btn').forEach(x => x.classList.toggle('active', x === b));
+          crtBezel.classList.toggle('mode13', dispMode === 'mode13');
           syncUrl();
           if (stepFrames[scrubIdx]) renderFrame(stepFrames[scrubIdx]);
         });
       });
-      document.getElementById('scanline-toggle').addEventListener('click', (e) => {
-        const on = crtScreen.classList.toggle('scanlines');
-        e.target.classList.toggle('active', on);
-      });
-      document.getElementById('dac-toggle').addEventListener('click', (e) => {
-        showDac = !showDac;
-        e.target.classList.toggle('active', showDac);
-        dacWrap.classList.toggle('open', showDac);
-        if (stepFrames[scrubIdx]) renderFrame(stepFrames[scrubIdx]);
-      });
-      document.querySelectorAll('#coat-pills .btn[data-coat]').forEach(b => {
+      document.querySelectorAll('#coat-pills .hw-btn[data-coat]').forEach(b => {
         b.addEventListener('click', () => {
           coatIdx = Number(b.dataset.coat);
-          document.querySelectorAll('#coat-pills .btn[data-coat]').forEach(x => x.classList.toggle('active', x === b));
-          triggerRun();
+          document.querySelectorAll('#coat-pills .hw-btn[data-coat]').forEach(x => x.classList.toggle('active', x === b));
+          startSingleJob(modelSelect.value, Number(seedInput.value) || 20, null);
         });
       });
       document.getElementById('all-coats-btn').addEventListener('click', () => {
+        setBenchMode('race');
         const s = Number(seedInput.value) || 20;
-        const coats = [{ id: 3, name: 'White' }, { id: 4, name: 'Ginger' }, { id: 5, name: 'Silver' }, { id: 6, name: 'Black' }, { id: 7, name: 'Calico' }];
-        raceAbort = false;
-        if (running) worker.postMessage({ type: 'cancel' });
-        setCrtMode('race');
-        const grid = document.getElementById('race-grid');
-        grid.innerHTML = coats.map(c =>
-          `<div class="race-cell" data-coat="${c.id}"><canvas id="race-coat-${c.id}" width="64" height="64"></canvas><div class="race-meta"><strong>${c.name}</strong><span id="race-ct-${c.id}">queued</span></div></div>`
-        ).join('');
-        grid.querySelectorAll('.race-cell').forEach(el => {
-          el.addEventListener('click', () => {
-            coatIdx = Number(el.dataset.coat);
-            document.querySelectorAll('#coat-pills .btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
-            setCrtMode('crt');
-            runSingleCrt(modelSelect.value, s);
-          });
-        });
-        workerQueue = workerQueue.then(async () => {
-          isRaceRun = true; running = true;
-          document.getElementById('stop-btn').disabled = false;
-          for (const c of coats) {
-            if (raceAbort) break;
-            raceTargetCanvas = document.getElementById(`race-coat-${c.id}`);
-            const tEl = document.getElementById(`race-ct-${c.id}`);
-            if (tEl) tEl.textContent = 'running...';
-            const res = await genInWorker(s, c.id);
-            if (res && tEl) tEl.textContent = `${(res.elapsedMs / 1000).toFixed(2)}s`;
-          }
-          running = false; isRaceRun = false;
-          document.getElementById('stop-btn').disabled = true;
-        });
+        const coats = [
+          { coat: 3, name: 'White', url: modelSelect.value, seed: s },
+          { coat: 4, name: 'Ginger', url: modelSelect.value, seed: s },
+          { coat: 5, name: 'Silver', url: modelSelect.value, seed: s },
+          { coat: 6, name: 'Black', url: modelSelect.value, seed: s },
+          { coat: 7, name: 'Calico', url: modelSelect.value, seed: s }
+        ];
+        runRace(coats, it => it.name);
       });
 
-      /* DAC hover bidirectional highlighting */
+      /* A/B Pinning */
+      function pinToSlot(slot) {
+        const f = stepFrames[scrubIdx];
+        if (!f) return;
+        const vm = activeModelUrl ? activeModelUrl.match(/persian_(v\d+)\.bin/) : null;
+        const lbl = `${vm ? vm[1] : 'v19'} · #${seedInput.value} · ${f.size}p`;
+        if (slot === 'a') {
+          pinA = { frame: f, lbl };
+          document.getElementById('ab-label-a').textContent = `A: ${lbl}`;
+          drawRgbToCanvas(document.getElementById('ab-canvas-a'), f.rgb, f.size);
+        } else {
+          pinB = { frame: f, lbl };
+          document.getElementById('ab-label-b').textContent = `B: ${lbl}`;
+          drawRgbToCanvas(document.getElementById('ab-canvas-b'), f.rgb, f.size);
+        }
+      }
+      document.getElementById('pin-a-btn').addEventListener('click', () => pinToSlot('a'));
+      document.getElementById('pin-b-btn').addEventListener('click', () => pinToSlot('b'));
+
+      /* Downloads: 1x PNG, 4x PNG, 24-bit BMP */
+      function downloadPng(scale) {
+        const f = stepFrames[scrubIdx];
+        if (!f) return;
+        const c = document.createElement('canvas');
+        c.width = f.size * scale; c.height = f.size * scale;
+        const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
+        cx.drawImage(liveCanvas, 0, 0, c.width, c.height);
+        const a = document.createElement('a');
+        a.download = `persian386_seed${seedInput.value}_${f.size}x${scale}.png`;
+        a.href = c.toDataURL('image/png');
+        a.click();
+      }
+      function downloadBmp() {
+        const f = stepFrames[scrubIdx];
+        if (!f) return;
+        const w = f.size, h = f.size, rowBytes = w * 3, pad = (4 - (rowBytes % 4)) % 4;
+        const stride = rowBytes + pad, pixSize = stride * h, fileSize = 54 + pixSize;
+        const buf = new ArrayBuffer(fileSize), dv = new DataView(buf), u8 = new Uint8Array(buf);
+        u8[0] = 0x42; u8[1] = 0x4D;
+        dv.setUint32(2, fileSize, true); dv.setUint32(10, 54, true);
+        dv.setUint32(14, 40, true); dv.setInt32(18, w, true); dv.setInt32(22, h, true);
+        dv.setUint16(26, 1, true); dv.setUint16(28, 24, true); dv.setUint32(34, pixSize, true);
+        for (let y = 0; y < h; y++) {
+          const sy = h - 1 - y, dstRow = 54 + y * stride;
+          for (let x = 0; x < w; x++) {
+            const si = (sy * w + x) * 3;
+            u8[dstRow + x * 3] = f.rgb[si + 2];
+            u8[dstRow + x * 3 + 1] = f.rgb[si + 1];
+            u8[dstRow + x * 3 + 2] = f.rgb[si];
+          }
+        }
+        const a = document.createElement('a');
+        a.download = `CAT_${seedInput.value}.BMP`;
+        a.href = URL.createObjectURL(new Blob([buf], { type: 'image/bmp' }));
+        a.click();
+      }
+      document.getElementById('dl-png1-btn').addEventListener('click', () => downloadPng(1));
+      document.getElementById('dl-png4-btn').addEventListener('click', () => downloadPng(4));
+      document.getElementById('dl-bmp-btn').addEventListener('click', downloadBmp);
+      document.getElementById('copy-link-btn').addEventListener('click', (e) => {
+        syncUrl();
+        navigator.clipboard?.writeText(location.href);
+        e.target.textContent = 'Copied';
+        setTimeout(() => { e.target.textContent = 'Copy Link'; }, 1200);
+      });
+
+      /* DAC Hover Bidirectional */
       dacCanvas.addEventListener('mousemove', (e) => {
         if (!dacPalette) return;
         const r = dacCanvas.getBoundingClientRect();
@@ -1301,186 +1415,68 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
         const idx = gy * 16 + gx;
         if (idx !== hoverDacIdx) {
           hoverDacIdx = idx;
-          dacReadout.textContent = `DAC[0x${idx.toString(16).toUpperCase().padStart(2, '0')}] = (${dacPalette[idx*3]},${dacPalette[idx*3+1]},${dacPalette[idx*3+2]})/63 · ${dacCounts[idx]} px`;
+          document.getElementById('dac-info').textContent = `DAC[0x${idx.toString(16).toUpperCase().padStart(2, '0')}] (${dacPalette[idx*3]},${dacPalette[idx*3+1]},${dacPalette[idx*3+2]})/63 · ${dacCounts[idx]}px`;
           if (stepFrames[scrubIdx]) renderFrame(stepFrames[scrubIdx]);
         }
       });
       dacCanvas.addEventListener('mouseleave', () => {
         hoverDacIdx = -1;
-        dacReadout.textContent = 'Hover DAC register or pixel';
+        document.getElementById('dac-info').textContent = 'Hover DAC register or cat pixel';
         if (stepFrames[scrubIdx]) renderFrame(stepFrames[scrubIdx]);
       });
       liveCanvas.addEventListener('mousemove', (e) => {
         if (!showDac || !dacMap || !stepFrames[scrubIdx]) return;
-        const sz = stepFrames[scrubIdx].size;
-        const r = liveCanvas.getBoundingClientRect();
+        const sz = stepFrames[scrubIdx].size, r = liveCanvas.getBoundingClientRect();
         const px = Math.min(sz - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * sz)));
         const py = Math.min(sz - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * sz)));
         const idx = dacMap[py * sz + px];
         if (idx !== hoverDacIdx) {
           hoverDacIdx = idx;
-          dacReadout.textContent = `(${px},${py}) -> DAC[0x${idx.toString(16).toUpperCase().padStart(2, '0')}] (${dacPalette[idx*3]},${dacPalette[idx*3+1]},${dacPalette[idx*3+2]})/63`;
+          document.getElementById('dac-info').textContent = `(${px},${py}) -> DAC[0x${idx.toString(16).toUpperCase().padStart(2, '0')}]`;
           renderDacSwatch();
         }
       });
-      liveCanvas.addEventListener('mouseleave', () => {
-        if (!showDac) return;
-        hoverDacIdx = -1;
-        renderDacSwatch();
-      });
+      liveCanvas.addEventListener('mouseleave', () => { if (showDac) { hoverDacIdx = -1; renderDacSwatch(); } });
 
-      /* Step scrubber controls */
+      /* Step Scrubber */
       stepSlider.addEventListener('input', () => { stopPlayback(); scrubIdx = Number(stepSlider.value); updateScrubberUI(); });
       document.getElementById('play-btn').addEventListener('click', startPlayback);
-      document.getElementById('prev-step-btn').addEventListener('click', () => {
-        stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); }
-      });
-      document.getElementById('next-step-btn').addEventListener('click', () => {
-        stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); }
-      });
+      document.getElementById('prev-step-btn').addEventListener('click', () => { stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } });
+      document.getElementById('next-step-btn').addEventListener('click', () => { stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } });
       document.getElementById('speed-btn').addEventListener('click', (e) => {
         playSpeed = playSpeed === 1 ? 0.25 : 1;
         e.target.textContent = playSpeed === 1 ? '1x' : '0.25x';
         if (playing) { stopPlayback(); startPlayback(); }
       });
 
-      /* Downloads & Permalink */
-      document.getElementById('copy-link-btn').addEventListener('click', (e) => {
-        syncUrl();
-        navigator.clipboard?.writeText(location.href);
-        e.target.textContent = 'Copied';
-        setTimeout(() => { e.target.textContent = 'Copy Link'; }, 1200);
-      });
-      function downloadPng(scale) {
-        const f = stepFrames[scrubIdx];
-        if (!f) return;
-        const c = document.createElement('canvas');
-        c.width = f.size * scale;
-        c.height = f.size * scale;
-        const cx = c.getContext('2d');
-        cx.imageSmoothingEnabled = false;
-        cx.drawImage(liveCanvas, 0, 0, c.width, c.height);
-        const a = document.createElement('a');
-        a.download = `persian386_seed${seedInput.value}_${f.size}x${scale}.png`;
-        a.href = c.toDataURL('image/png');
-        a.click();
-      }
-      document.getElementById('dl-1x-btn').addEventListener('click', () => downloadPng(1));
-      document.getElementById('dl-4x-btn').addEventListener('click', () => downloadPng(4));
-
-      /* Keyboard shortcuts */
+      /* Keyboard Shortcuts */
       document.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-        if (e.code === 'Space' && crtMode === 'crt') { e.preventDefault(); startPlayback(); }
+        if (e.key === 'r' || e.key === 'R' || e.code === 'Space') { e.preventDefault(); triggerRandom(); }
+        else if (e.key === '[') { if (trayCursor < tray.length - 1) restoreFromTray(trayCursor + 1); }
+        else if (e.key === ']') { if (trayCursor > 0) restoreFromTray(trayCursor - 1); }
         else if (e.code === 'ArrowLeft') { e.preventDefault(); stopPlayback(); if (scrubIdx > 0) { scrubIdx--; updateScrubberUI(); } }
         else if (e.code === 'ArrowRight') { e.preventDefault(); stopPlayback(); if (scrubIdx < stepFrames.length - 1) { scrubIdx++; updateScrubberUI(); } }
-        else if (e.key === 'r' || e.key === 'R') { seedInput.value = Math.floor(Math.random() * 99999) + 1; triggerRun(); }
-        else if (e.key === 'm' || e.key === 'M') {
-          const btn = document.querySelector('#disp-mode-btns .btn[data-disp="' + (dispMode === 'vga256' ? 'rgb' : 'vga256') + '"]');
+        else if (e.key === 'v' || e.key === 'V') {
+          const btn = document.querySelector('#disp-mode-btns .hw-btn[data-disp="' + (dispMode === 'vga256' ? 'rgb' : 'vga256') + '"]');
           if (btn) btn.click();
         }
       });
 
-      function getCachedImg(src) {
-        if (!src) return null;
-        let img = offscreenCache.get(src);
-        if (!img) {
-          img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => { if (diffMode) drawInspectorTile(); };
-          img.src = src;
-          offscreenCache.set(src, img);
-        }
-        return img;
-      }
-
-      /* INSTRUMENT 2: WORKBENCH + TILE INSPECTOR + SVG CHART */
-      function drawInspectorTile() {
-        const it = iters[activeIdx];
-        const ver = it ? (it.version || it.id || ('v' + (activeIdx + 1))) : '';
-        const imgC = document.getElementById('img-c') || (it ? getCachedImg(it.c_int8_img || `out/${ver}_c_int8.png`) : null);
-        const imgT = document.getElementById('img-t') || (it ? getCachedImg(it.pytorch_img || `out/${ver}_pytorch.png`) : null);
-        const primary = (imgC && imgC.complete && imgC.naturalWidth) ? imgC : imgT;
-        if (!primary || !primary.complete || !primary.naturalWidth) return;
-
-        const tw = Math.round(primary.naturalWidth / 4);
-        const th = Math.round(primary.naturalHeight / 4);
-        const zc = document.getElementById('zoom-canvas');
-        zc.width = tw; zc.height = th;
-        const zctx = zc.getContext('2d');
-        zctx.imageSmoothingEnabled = false;
-        zctx.drawImage(primary, selectedTile.col * tw, selectedTile.row * th, tw, th, 0, 0, tw, th);
-
-        if (diffMode && imgC && imgT && imgC.complete && imgT.complete) {
-          const tmp = document.createElement('canvas');
-          tmp.width = tw; tmp.height = th;
-          const tc = tmp.getContext('2d');
-          tc.drawImage(imgT, selectedTile.col * tw, selectedTile.row * th, tw, th, 0, 0, tw, th);
-          const a = zctx.getImageData(0, 0, tw, th);
-          const b = tc.getImageData(0, 0, tw, th);
-          for (let i = 0; i < a.data.length; i += 4) {
-            a.data[i] = Math.min(255, Math.abs(a.data[i] - b.data[i]) * 4);
-            a.data[i + 1] = Math.min(255, Math.abs(a.data[i + 1] - b.data[i + 1]) * 4);
-            a.data[i + 2] = Math.min(255, Math.abs(a.data[i + 2] - b.data[i + 2]) * 4);
-          }
-          zctx.putImageData(a, 0, 0);
-        } else if (vgaMode) {
-          const imgData = zctx.getImageData(0, 0, tw, th);
-          const q = quantizeMedianCutVga(imgData.data.filter((_, idx) => (idx & 3) !== 3), tw);
-          for (let i = 0; i < tw * th; i++) {
-            const bi = q.mapped[i];
-            imgData.data[i * 4] = Math.round(q.palette[bi * 3] * 255 / 63);
-            imgData.data[i * 4 + 1] = Math.round(q.palette[bi * 3 + 1] * 255 / 63);
-            imgData.data[i * 4 + 2] = Math.round(q.palette[bi * 3 + 2] * 255 / 63);
-          }
-          zctx.putImageData(imgData, 0, 0);
-        }
-        const seed = selectedTile.row * 4 + selectedTile.col + 1;
-        document.getElementById('insp-label').textContent = `Tile Inspector (seed ${seed}, ${tw}x${th})`;
-      }
-
-      function renderWorkbench() {
+      /* ACT 1: EVOLUTION TIME MACHINE + SPLIT LENS + CHART */
+      function renderEvolution() {
         if (!iters.length) return;
-        const it = iters[activeIdx];
-        const ver = it.version || it.id || ('v' + (activeIdx + 1));
-        document.getElementById('wb-ver-label').textContent = ver;
-        document.getElementById('wb-slider').value = activeIdx;
-        document.getElementById('wb-notes').textContent = `${it.title ? it.title + ' — ' : ''}${it.notes || ''}`;
-
-        const loss = it.final_loss ?? it.loss;
-        document.getElementById('st-loss').textContent = loss != null ? Number(loss).toFixed(4) : '—';
-        const sim = it.c_int8_sim ?? it.persian_sim;
-        const fid = it.c_int8_fid ?? it.persian_fid;
-        document.getElementById('st-sim').textContent = (sim != null ? `${Number(sim).toFixed(1)}%` : '—') + (fid != null ? ` / ${Number(fid).toFixed(0)}` : '');
-        const vit = it.c_int8_vit_persian ?? it.pt_vit_persian;
-        document.getElementById('st-vit').textContent = vit != null ? `${Number(vit).toFixed(1)}%` : '—';
-        const lap = it.c_int8_lap_var ?? it.pt_lap_var;
-        const afid = it.c_int8_aligned_fid ?? it.pt_aligned_fid;
-        document.getElementById('st-sharp').textContent = (lap != null ? Number(lap).toFixed(4) : '—') + (afid != null ? ` / ${Number(afid).toFixed(0)}` : '');
-        document.getElementById('st-bin').textContent = it.bin_kb != null ? `${it.bin_kb} KB` : '—';
-        const ram = it.ram_kb != null ? `~${it.ram_kb} KB` : '—';
-        const pr = it.params != null ? (it.params >= 1e6 ? `${(it.params / 1e6).toFixed(2)}M` : `${Math.round(it.params / 1e3)}K`) : '—';
-        document.getElementById('st-ram').textContent = `${ram} / ${pr}`;
-        updateRamBar(it.bin_kb, it.ram_kb, Number((ver || '').slice(1)) >= 20, false, ver);
-
-        const cSrc = it.c_int8_img || `out/${ver}_c_int8.png`;
-        const tSrc = it.pytorch_img || `out/${ver}_pytorch.png`;
-        const gw = document.getElementById('wb-grid-wrap');
-        gw.className = 'wb-grid-wrap' + (viewMode === 'both' ? ' side-by-side' : '');
-        const frames = [];
-        if (viewMode === 'c' || viewMode === 'both') frames.push(`<div class="wb-img-frame"><span class="wb-img-label">${esc(ver)} 386 INT8 C</span><img id="img-c" src="${esc(cSrc)}" alt="${esc(ver)} C" crossorigin="anonymous" /></div>`);
-        if (viewMode === 'torch' || viewMode === 'both') frames.push(`<div class="wb-img-frame"><span class="wb-img-label">${esc(ver)} PyTorch FP32</span><img id="img-t" src="${esc(tSrc)}" alt="${esc(ver)} FP32" crossorigin="anonymous" /></div>`);
-        gw.innerHTML = frames.join('');
-        gw.querySelectorAll('img').forEach(img => {
-          img.addEventListener('load', drawInspectorTile);
-          img.addEventListener('click', (e) => {
-            const rect = img.getBoundingClientRect();
-            const col = Math.min(3, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * 4)));
-            const row = Math.min(3, Math.max(0, Math.floor(((e.clientY - rect.top) / rect.height) * 4)));
-            selectedTile = { row, col };
-            drawInspectorTile();
-          });
-        });
+        const it = iters[evoIdx];
+        const ver = it.id || ('v' + (evoIdx + 1));
+        document.getElementById('evo-ver').textContent = ver;
+        document.getElementById('evo-slider').value = evoIdx;
+        document.getElementById('split-c').src = it.c_int8_img || `out/${ver}_c_int8.png`;
+        document.getElementById('split-pt').src = it.pytorch_img || `out/${ver}_pytorch.png`;
+        const cFid = it.c_int8_fid != null ? it.c_int8_fid.toFixed(1) : '—';
+        const cSim = it.c_int8_sim != null ? it.c_int8_sim.toFixed(1) + '%' : '—';
+        const pFid = it.persian_fid != null ? it.persian_fid.toFixed(1) : '—';
+        document.getElementById('evo-stats').textContent = `${ver} · 386 INT8 FID ${cFid} · Sim ${cSim} · FP32 FID ${pFid} · ${it.bin_kb} KB BIN · ~${it.ram_kb} KB RAM`;
+        document.getElementById('evo-notes').textContent = `${it.title ? it.title + ': ' : ''}${it.notes || ''}`;
         renderChart();
       }
 
@@ -1490,13 +1486,11 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           let val = it[chartMetric];
           if (val == null && chartMetric === 'c_int8_sim') val = it.persian_sim;
           if (val == null && chartMetric === 'c_int8_fid') val = it.persian_fid;
-          if (val == null && chartMetric === 'c_int8_aligned_fid') val = it.pt_aligned_fid;
-          if (val == null && chartMetric === 'final_loss') val = it.loss;
           return { idx: i, label: it.id || ('v' + (i + 1)), val: Number(val) };
         }).filter(p => Number.isFinite(p.val));
         if (!pts.length) { chartSvg.innerHTML = ''; return; }
 
-        const W = 520, H = 175, padL = 44, padR = 16, padT = 20, padB = 26;
+        const W = 560, H = 190, padL = 44, padR = 16, padT = 20, padB = 26;
         const plotW = W - padL - padR, plotH = H - padT - padB;
         let minL = Math.min(...pts.map(p => p.val)), maxL = Math.max(...pts.map(p => p.val));
         if (minL === maxL) { minL -= 0.02; maxL += 0.02; }
@@ -1505,83 +1499,148 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
 
         const xAt = i => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
         const yAt = v => padT + (1 - (v - minL) / (maxL - minL)) * plotH;
-        const fmt = v => chartMetric === 'final_loss' ? v.toFixed(4) : (chartMetric === 'c_int8_sim' ? v.toFixed(1) + '%' : v.toFixed(0));
+        const fmt = v => chartMetric === 'c_int8_lap_var' ? v.toFixed(4) : (chartMetric.includes('sim') || chartMetric.includes('vit') ? v.toFixed(1) + '%' : v.toFixed(1));
 
         let svg = '';
         for (let g = 0; g <= 3; g++) {
-          const y = padT + (g / 3) * plotH;
-          const val = maxL - (g / 3) * (maxL - minL);
-          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#24272c" stroke-dasharray="2,3"/>`;
-          svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#8a8f99" font-size="9">${chartMetric === 'final_loss' ? val.toFixed(3) : val.toFixed(0)}</text>`;
+          const y = padT + (g / 3) * plotH, val = maxL - (g / 3) * (maxL - minL);
+          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#D8D0C0" stroke-dasharray="2,3"/>`;
+          svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#8A8275" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
         }
         if (pts.length > 1) {
-          svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="#67b7d1" stroke-width="2"/>`;
+          svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="#2858A8" stroke-width="2"/>`;
         }
         pts.forEach((p, i) => {
-          const x = xAt(i), y = yAt(p.val), isAct = p.idx === activeIdx;
-          const anchor = x > W - 65 ? 'end' : (x < padL + 50 ? 'start' : 'middle');
+          const x = xAt(i), y = yAt(p.val), isAct = p.idx === evoIdx;
+          const anchor = x > W - 75 ? 'end' : (x < padL + 55 ? 'start' : 'middle');
           svg += `<g style="cursor:pointer" data-idx="${p.idx}">`;
-          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#5cd67a' : '#67b7d1'}" stroke="#0b0c0e" stroke-width="1.2"/>`;
-          if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="#5cd67a" font-size="10" font-weight="700">${esc(p.label)}: ${fmt(p.val)}</text>`;
+          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#D95D24' : '#2858A8'}" stroke="#F3EFE6" stroke-width="1.2"/>`;
+          if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="#D95D24" font-size="10" font-weight="600" font-family="IBM Plex Mono, monospace">${esc(p.label)}: ${fmt(p.val)}</text>`;
           if (i === 0 || i === pts.length - 1 || isAct || i % 3 === 0) {
-            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#5cd67a' : '#8a8f99'}" font-size="9">${esc(p.label)}</text>`;
+            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#D95D24' : '#8A8275'}" font-size="9" font-family="IBM Plex Mono, monospace">${esc(p.label)}</text>`;
           }
           svg += `</g>`;
         });
         chartSvg.innerHTML = svg;
         chartSvg.querySelectorAll('g[data-idx]').forEach(g => {
-          g.addEventListener('click', () => { activeIdx = Number(g.dataset.idx); renderWorkbench(); });
+          g.addEventListener('click', () => { evoIdx = Number(g.dataset.idx); renderEvolution(); });
         });
       }
 
-      document.getElementById('wb-prev').addEventListener('click', () => { if (activeIdx > 0) { activeIdx--; renderWorkbench(); } });
-      document.getElementById('wb-next').addEventListener('click', () => { if (activeIdx < iters.length - 1) { activeIdx++; renderWorkbench(); } });
-      document.getElementById('wb-slider').addEventListener('input', (e) => { activeIdx = Number(e.target.value); renderWorkbench(); });
-      document.querySelectorAll('#wb-view-btns .btn').forEach(b => {
+      /* Split-Lens Drag */
+      const splitBox = document.getElementById('split-box');
+      let draggingSplit = false;
+      function updateSplit(clientX) {
+        const r = splitBox.getBoundingClientRect();
+        const pct = Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100));
+        document.getElementById('split-top').style.width = pct + '%';
+        document.getElementById('split-line').style.left = pct + '%';
+      }
+      splitBox.addEventListener('mousedown', (e) => { draggingSplit = true; updateSplit(e.clientX); });
+      window.addEventListener('mousemove', (e) => { if (draggingSplit) updateSplit(e.clientX); });
+      window.addEventListener('mouseup', () => { draggingSplit = false; });
+      splitBox.addEventListener('touchmove', (e) => { if (e.touches[0]) updateSplit(e.touches[0].clientX); }, { passive: true });
+
+      document.getElementById('evo-prev').addEventListener('click', () => { if (evoIdx > 0) { evoIdx--; renderEvolution(); } });
+      document.getElementById('evo-next').addEventListener('click', () => { if (evoIdx < iters.length - 1) { evoIdx++; renderEvolution(); } });
+      document.getElementById('evo-slider').addEventListener('input', (e) => { evoIdx = Number(e.target.value); renderEvolution(); });
+      document.getElementById('load-in-bench-btn').addEventListener('click', () => {
+        const it = iters[evoIdx];
+        if (!it) return;
+        const url = `models/persian_${it.id}.bin`;
+        if (Array.from(modelSelect.options).some(o => o.value === url)) {
+          modelSelect.value = url;
+          setBenchMode('crt');
+          startSingleJob(url, Number(seedInput.value) || 20, null);
+          document.getElementById('bench').scrollIntoView();
+        }
+      });
+      document.querySelectorAll('#act-btns .p-btn').forEach(b => {
         b.addEventListener('click', () => {
-          viewMode = b.dataset.mode;
-          document.querySelectorAll('#wb-view-btns .btn').forEach(x => x.classList.toggle('active', x === b));
-          renderWorkbench();
+          document.querySelectorAll('#act-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
+          const idx = iters.findIndex(it => it.id === b.dataset.ver);
+          if (idx >= 0) { evoIdx = idx; renderEvolution(); }
         });
       });
-      document.querySelectorAll('#chart-metric-btns .btn').forEach(b => {
+      document.querySelectorAll('#chart-btns .p-btn').forEach(b => {
         b.addEventListener('click', () => {
-          chartMetric = b.dataset.metric;
-          document.querySelectorAll('#chart-metric-btns .btn').forEach(x => x.classList.toggle('active', x === b));
+          chartMetric = b.dataset.m;
+          document.querySelectorAll('#chart-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
           renderChart();
         });
       });
-      document.getElementById('vga-toggle').addEventListener('click', (e) => {
-        vgaMode = !vgaMode; e.target.classList.toggle('active', vgaMode); drawInspectorTile();
-      });
-      document.getElementById('diff-toggle').addEventListener('click', (e) => {
-        diffMode = !diffMode; e.target.classList.toggle('active', diffMode); drawInspectorTile();
+
+      /* ACT 2: RAM MAP & INTERACTIVE NEURON */
+      function renderRamMap(ver) {
+        const it = iters.find(x => x.id === ver) || { id: ver, bin_kb: 5659.7, ram_kb: 6760 };
+        const dosKb = 420, exeKb = 273;
+        const poolKb = Math.max(0, (it.ram_kb || 6760) - (it.bin_kb || 5660));
+        const wtKb = it.bin_kb || 5660;
+        const usedKb = dosKb + exeKb + poolKb + wtKb;
+        const freeKb = Math.max(0, 8192 - usedKb);
+        const segs = [
+          { name: 'DOS + BIOS + VGA', kb: dosKb, color: '#8A8275' },
+          { name: 'PERSIAN.EXE', kb: exeKb, color: '#2858A8' },
+          { name: 'Static Activation Pool', kb: poolKb, color: '#D95D24' },
+          { name: `PERSIAN.BIN (${it.id})`, kb: wtKb, color: '#2D8A56' },
+          { name: 'Free Headroom', kb: freeKb, color: '#F3EFE6' }
+        ];
+        document.getElementById('ram-map-title').textContent = `8 MB Physical RAM Map (0x000000 – 0x800000) · ${it.id}`;
+        document.getElementById('ram-track').innerHTML = segs.map(s =>
+          `<div class="ram-seg" style="width:${((s.kb / 8192) * 100).toFixed(2)}%;background:${s.color};" title="${esc(s.name)}: ${Math.round(s.kb)} KB"></div>`
+        ).join('');
+        document.getElementById('ram-map-summary').textContent = `${Math.round(usedKb)} / 8,192 KB (${Math.round(freeKb)} KB free)`;
+      }
+      document.querySelectorAll('#ram-preset-btns .p-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#ram-preset-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
+          renderRamMap(b.dataset.ram);
+        });
       });
 
+      function updateNeuron() {
+        const w = Number(document.getElementById('n-w').value);
+        const x = Number(document.getElementById('n-x').value);
+        document.getElementById('n-w-val').textContent = w;
+        document.getElementById('n-x-val').textContent = x;
+        const scale = 1024; // Q16.16
+        const prod = w * x;
+        const scaled = (prod * scale) >> 16;
+        const clamped = Math.max(0, Math.min(12288, scaled));
+        document.getElementById('n-readout').textContent =
+          `IMUL: ${w} * ${x} = ${prod} (int32)\nSAR 16: (${prod} * 1024) >> 16 = ${scaled}\nReLU6 [0, 12288]: ${clamped} (${(clamped / 2048).toFixed(3)} in Q4.11) · 0 FPU ops`;
+      }
+      document.getElementById('n-w').addEventListener('input', updateNeuron);
+      document.getElementById('n-x').addEventListener('input', updateNeuron);
+      updateNeuron();
+
+      /* Data Hydration */
       async function loadMetrics() {
         try {
           const res = await fetch('metrics.json?t=' + Date.now());
           if (!res.ok) return;
           const data = await res.json();
           iters = Array.isArray(data) ? data : (data.iterations || []);
-          statusEl.textContent = `${iters.length} iterations`;
-          document.getElementById('wb-slider').max = Math.max(0, iters.length - 1);
-          activeIdx = Math.max(0, iters.length - 1);
+          document.getElementById('evo-slider').max = Math.max(0, iters.length - 1);
+          evoIdx = Math.max(0, iters.length - 1);
 
-          /* Populate #model-select from metrics.json for runnable models (v1, v5..latest) */
           const runnable = iters.filter(it => it.id === 'v1' || Number((it.id || '').slice(1)) >= 5).reverse();
           if (runnable.length) {
             modelSelect.innerHTML = runnable.map(it => {
-              const id = it.id;
               const sz = it.bin_kb >= 1024 ? `${(it.bin_kb / 1024).toFixed(1)} MB` : `${Math.round(it.bin_kb)} KB`;
-              const resTag = it.resolution ? `${it.resolution}x${it.resolution}` : '32x32';
-              return `<option value="models/persian_${esc(id)}.bin">${esc(id)} — ${resTag} (${sz})</option>`;
+              const r = it.resolution ? `${it.resolution}x${it.resolution}` : '32x32';
+              return `<option value="models/persian_${esc(it.id)}.bin">${esc(it.id)} — ${r} (${sz})</option>`;
             }).join('');
-            if (currentModelUrl && Array.from(modelSelect.options).some(o => o.value === currentModelUrl)) {
-              modelSelect.value = currentModelUrl;
+            if (requestedModelUrl && Array.from(modelSelect.options).some(o => o.value === requestedModelUrl)) {
+              modelSelect.value = requestedModelUrl;
             }
           }
-          renderWorkbench();
+          if (iters.some(it => Number((it.id || '').slice(1)) >= 20)) {
+            document.getElementById('act4-btn').style.display = 'inline-block';
+            document.getElementById('ram-v20-btn').style.display = 'inline-block';
+          }
+          renderEvolution();
+          renderRamMap(iters[evoIdx]?.id || 'v19');
         } catch (_) {}
       }
 
@@ -1591,31 +1650,33 @@ PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</code></pre>
           if (!res.ok) return;
           const data = await res.json();
           const items = Array.isArray(data) ? data : (data.samples || data.items || []);
-          if (!items.length) return;
-          const dosImg = document.getElementById('dos-img');
-          const dosCap = document.getElementById('dos-caption');
-          const dosStrip = document.getElementById('dos-strip');
-          function showDos(idx) {
-            const item = items[idx];
-            dosImg.src = item.file || `out/dos_vga_seed${item.seed}.png`;
-            dosImg.style.display = 'block';
-            dosCap.textContent = `Seed ${item.seed}: ${item.label || ''}`;
-            dosStrip.querySelectorAll('.dos-thumb').forEach((b, i) => b.classList.toggle('active', i === idx));
-          }
-          dosStrip.innerHTML = items.map((item, i) =>
-            `<button class="dos-thumb${i === 0 ? ' active' : ''}" data-idx="${i}"><img src="${esc(item.file || `out/dos_vga_seed${item.seed}.png`)}" alt="Seed ${esc(item.seed)}" /><span>#${esc(item.seed)}</span></button>`
-          ).join('');
-          dosStrip.querySelectorAll('.dos-thumb').forEach(b => b.addEventListener('click', () => showDos(Number(b.dataset.idx))));
-          showDos(0);
+          const grid = document.getElementById('dos-grid');
+          grid.innerHTML = items.map(it => `
+            <div class="dos-card">
+              <img src="${esc(it.file || `out/dos_vga_seed${it.seed}.png`)}" alt="DOSBox Seed ${esc(it.seed)}" />
+              <div class="mono" style="font-size:0.72rem;font-weight:600;">Seed #${esc(it.seed)} · ${esc(it.label || '')}</div>
+              <button class="p-btn verify-dos-btn" data-seed="${esc(it.seed)}">Verify Seed #${esc(it.seed)} in WASM ↑</button>
+            </div>
+          `).join('');
+          grid.querySelectorAll('.verify-dos-btn').forEach(b => {
+            b.addEventListener('click', () => {
+              const s = Number(b.dataset.seed);
+              seedInput.value = s;
+              setBenchMode('crt');
+              startSingleJob(modelSelect.value, s, null);
+              document.getElementById('bench').scrollIntoView();
+            });
+          });
         } catch (_) {}
       }
 
-      /* Apply initial URL state and start */
-      document.querySelectorAll('#disp-mode-btns .btn').forEach(x => x.classList.toggle('active', x.dataset.disp === dispMode));
-      document.querySelectorAll('#coat-pills .btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
-      crtScreen.classList.toggle('mode13', dispMode === 'mode13');
-      setCrtMode(crtMode);
-      loadMetrics().then(() => triggerRun());
+      document.querySelectorAll('#disp-mode-btns .hw-btn').forEach(x => x.classList.toggle('active', x.dataset.disp === dispMode));
+      document.querySelectorAll('#coat-pills .hw-btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
+      crtBezel.classList.toggle('mode13', dispMode === 'mode13');
+
+      loadMetrics().then(() => {
+        startSingleJob(modelSelect.value, initialSeed, null);
+      });
       loadDosGallery();
     })();
   </script>

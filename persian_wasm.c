@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "persian_v3.h"
+#include "persian_v4.h"
 
 #define MAX_STEPS  64
 #define MAX_LAYERS 15
@@ -73,12 +74,17 @@ typedef struct {
     ConvLayer esr[9];
 } Model;
 
-static Model   g_model;
-static ModelV3 g_v3;
-static WorkV3  g_v3_wk;
+static Model    g_model;
+static ModelV3  g_v3;
+static ModelV3  g_v3_bad;
+static WorkV3   g_v3_wk;
+static ModelV4  g_v4;
+static WorkV4   g_v4_wk;
+static uint32_t g_bin_len = 0;
+static int32_t  g_cls_id  = 1;
 
-/* 8 MB static buffer for PERSIAN.BIN (zero-copy in wasm32 linear memory) */
-static uint8_t g_bin_buf[8 * 1024 * 1024];
+/* 12 MB static buffer for PERSIAN.BIN (covers v1-v4 + Phase-Level Streamed v25 in wasm32) */
+static uint8_t g_bin_buf[12 * 1024 * 1024];
 
 /* Static activation buffers (reused by both v1/v2 and v3) */
 static int16_t buf_x[3 * 32 * 32];
@@ -136,9 +142,10 @@ int32_t wasm_init_model(uint32_t len) {
     }
     p += 8;
 
+    g_bin_len = len;
     g_model.version = read_u32(p); p += 4;
     if (g_model.version == 3) {
-        int rc = v3_init_model(g_bin_buf, len, &g_v3);
+        int rc = v3_init_model_ex(g_bin_buf, len, &g_v3, &g_v3_bad);
         if (rc != 0) return rc;
         g_model.ddim_steps   = g_v3.rf_steps;
         g_model.num_layers   = 15;
@@ -154,6 +161,22 @@ int32_t wasm_init_model(uint32_t len) {
         g_v3_wk.v_u   = v3_rf_mem + 36864;
         g_v3_wk.x_tmp = v3_rf_mem + 49152;
         g_v3_wk.w_tmp = v3_rf_mem + 61440;
+        return 0;
+    }
+    if (g_model.version == 4) {
+        int rc = v4_init_model(g_bin_buf, len, &g_v4);
+        if (rc != 0) return rc;
+        g_model.ddim_steps   = g_v4.rf_steps;
+        g_model.num_layers   = g_v4.depth;
+        g_model.cfg_scale_q8 = g_v4.cfg_scale_q8;
+        g_model.flags        = g_v4.flags_v4;
+        g_v4_wk.pool  = g_pool;
+        g_v4_wk.z     = v3_rf_mem;
+        g_v4_wk.v1    = v3_rf_mem + 1024;
+        g_v4_wk.v2    = v3_rf_mem + 2048;
+        g_v4_wk.v_u   = v3_rf_mem + 3072;
+        g_v4_wk.z_tmp = v3_rf_mem + 4096;
+        g_v4_wk.w_tmp = v3_rf_mem + 6144;
         return 0;
     }
     g_model.ddim_steps = read_u32(p); p += 4;
@@ -308,14 +331,23 @@ int32_t wasm_init_model(uint32_t len) {
     return 0;
 }
 
-EXPORT("wasm_get_ddim_steps") uint32_t wasm_get_ddim_steps(void) { return g_model.ddim_steps; }
-EXPORT("wasm_get_flags")      uint32_t wasm_get_flags(void)      { return g_model.flags; }
-EXPORT("wasm_get_num_layers") uint32_t wasm_get_num_layers(void) { return g_model.num_layers; }
-EXPORT("wasm_get_cfg_q8")     uint32_t wasm_get_cfg_q8(void)     { return g_model.cfg_scale_q8; }
-EXPORT("wasm_get_out_size")   uint32_t wasm_get_out_size(void) {
+EXPORT("wasm_get_ddim_steps")  uint32_t wasm_get_ddim_steps(void)  { return g_model.ddim_steps; }
+EXPORT("wasm_get_flags")       uint32_t wasm_get_flags(void)       { return g_model.flags; }
+EXPORT("wasm_get_num_layers")  uint32_t wasm_get_num_layers(void)  { return g_model.num_layers; }
+EXPORT("wasm_get_cfg_q8")      uint32_t wasm_get_cfg_q8(void)      { return g_model.cfg_scale_q8; }
+EXPORT("wasm_get_step_size")   uint32_t wasm_get_step_size(void)   { return 32u; }
+EXPORT("wasm_get_num_classes") uint32_t wasm_get_num_classes(void) {
+    if (g_model.version == 3) return g_v3.num_classes;
+    if (g_model.version == 4) return g_v4.num_classes;
+    return 3u;
+}
+EXPORT("wasm_get_out_size")    uint32_t wasm_get_out_size(void) {
     if (g_model.version == 3) {
-        if (g_v3.flags_v3 & 1u) return 128u;
+        if (g_v3.flags_v3 & (1u | 4u)) return 128u;
         return (g_v3.in_ch == 12) ? 64u : 32u;
+    }
+    if (g_model.version == 4) {
+        return (g_v4.flags_v4 & 1u) ? 128u : 64u;
     }
     return (g_model.flags & (4u | 32u | 64u)) ? 64u : 32u;
 }
@@ -603,10 +635,12 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
     conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[14], step, tb_offset, 0, r6);
 }
 
-EXPORT("wasm_start")
-int16_t *wasm_start(uint32_t seed) {
+EXPORT("wasm_start_class")
+int16_t *wasm_start_class(uint32_t seed, int32_t cls_id) {
     rng_state = seed ? seed : 1u;
+    g_cls_id = cls_id;
     if (g_model.version == 3) {
+        if (g_cls_id < 0 || (uint32_t)g_cls_id >= g_v3.num_classes) g_cls_id = 1;
         int n = (int)g_v3.in_ch * 32 * 32;
         for (int i = 0; i < n; i++) g_v3_wk.x[i] = (int16_t)(rand_gauss_q88() << 3);
         if (g_v3.in_ch == 12) {
@@ -621,6 +655,18 @@ int16_t *wasm_start(uint32_t seed) {
         }
         return buf_x0;
     }
+    if (g_model.version == 4) {
+        if (g_cls_id < 0 || (uint32_t)g_cls_id >= g_v4.num_classes) g_cls_id = 1;
+        for (int i = 0; i < 4 * 16 * 16; i++) g_v4_wk.z[i] = (int16_t)(rand_gauss_q88() << 3);
+        for (int c = 0; c < 3; c++) {
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 32; x++) {
+                    buf_x0[c * 1024 + y * 32 + x] = g_v4_wk.z[c * 256 + (y >> 1) * 16 + (x >> 1)] >> 4;
+                }
+            }
+        }
+        return buf_x0;
+    }
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     for (int i = 0; i < 3 * 32 * 32; i++) {
         int16_t g = rand_gauss_q88();
@@ -630,10 +676,15 @@ int16_t *wasm_start(uint32_t seed) {
     return buf_x0;
 }
 
+EXPORT("wasm_start")
+int16_t *wasm_start(uint32_t seed) {
+    return wasm_start_class(seed, 1);
+}
+
 EXPORT("wasm_step")
 int16_t *wasm_step(uint32_t s) {
     if (g_model.version == 3) {
-        v3_rf_step(&g_v3, &g_v3_wk, s);
+        v3_rf_step(&g_v3, &g_v3_wk, s, g_cls_id);
         if (g_v3.in_ch == 12) {
             /* Return 32x32 Q8.8 preview for progressive CRT without changing persian_worker.js */
             for (int c = 0; c < 3; c++)
@@ -644,6 +695,26 @@ int16_t *wasm_step(uint32_t s) {
                                                     + (int32_t)g_v3_wk.x_tmp[(c * 4 + 3) * 1024 + i]) >> 5);
         } else {
             for (int i = 0; i < 3072; i++) buf_x0[i] = g_v3_wk.x_tmp[i] >> 3;
+        }
+        return buf_x0;
+    }
+    if (g_model.version == 4) {
+        v4_rf_step(&g_v4, &g_v4_wk, s, g_cls_id);
+        /* Fast 64x64 VAE preview -> 2x2 box-averaged 32x32 Q8.8 for authentic live CRT filmstrip */
+        int16_t *rgb64 = g_pool + 262144;
+        v4_vae_decode(&g_v4, &g_v4_wk, g_v4_wk.z_tmp, rgb64, 0);
+        for (int c = 0; c < 3; c++) {
+            const int16_t *src = rgb64 + c * 4096;
+            int16_t *dst = buf_x0 + c * 1024;
+            for (int y = 0; y < 32; y++) {
+                int sy = y << 1;
+                for (int x = 0; x < 32; x++) {
+                    int sx = x << 1;
+                    int32_t v = (int32_t)src[sy * 64 + sx] + (int32_t)src[sy * 64 + sx + 1]
+                              + (int32_t)src[(sy + 1) * 64 + sx] + (int32_t)src[(sy + 1) * 64 + sx + 1];
+                    dst[y * 32 + x] = (int16_t)(v >> 5); /* /4 and >>3 (Q4.11 -> Q8.8) */
+                }
+            }
         }
         return buf_x0;
     }
@@ -732,8 +803,31 @@ static void pixel_shuffle_2x(const int16_t *in, int16_t *out, int out_c, int H, 
 EXPORT("wasm_finish_sr")
 int16_t *wasm_finish_sr(void) {
     if (g_model.version == 3) {
+        if (g_v3.flags_v3 & 4u) {
+            Stage2ESR s2;
+            v3_pixel_shuffle_2x(g_v3_wk.x, buf_sr_in, 3, 32, 32);
+            for (int i = 0; i < 3 * 64 * 64; i++) {
+                if (buf_sr_in[i] < -V3_Q11_ONE) buf_sr_in[i] = -V3_Q11_ONE;
+                else if (buf_sr_in[i] > V3_Q11_ONE) buf_sr_in[i] = V3_Q11_ONE;
+            }
+            if (g_v3.stage1_bytes + g_v3.stage2_bytes <= g_bin_len &&
+                v3_init_stage2(g_bin_buf + g_v3.stage1_bytes, g_v3.stage2_bytes, &s2) == 0 &&
+                s2.c_sr <= 64) {
+                /* g_pool: 512KB esr_a + 512KB esr_b (up to c_sr=64); buf_s1: 128KB out128 (96KB) */
+                v3_run_stage2(&s2, g_v3_wk.w_tmp, buf_sr_in, g_pool, g_pool + 262144, buf_s1);
+                for (int i = 0; i < 3 * 128 * 128; i++) buf_s1[i] = buf_s1[i] >> 3;
+                return buf_s1;
+            }
+        }
         int16_t *out_rgb = g_pool + 262144; /* 128 KB safe non-overlapping output buffer */
         int sz = v3_decode_output(&g_v3, &g_v3_wk, g_v3_wk.x, out_rgb);
+        int n = 3 * sz * sz;
+        for (int i = 0; i < n; i++) out_rgb[i] = out_rgb[i] >> 3; /* Q4.11 -> Q8.8 for JS */
+        return out_rgb;
+    }
+    if (g_model.version == 4) {
+        int16_t *out_rgb = g_pool + 262144;
+        int sz = v4_vae_decode(&g_v4, &g_v4_wk, g_v4_wk.z, out_rgb, 1);
         int n = 3 * sz * sz;
         for (int i = 0; i < n; i++) out_rgb[i] = out_rgb[i] >> 3; /* Q4.11 -> Q8.8 for JS */
         return out_rgb;

@@ -160,6 +160,14 @@ typedef struct {
 } MHSAV3;
 
 typedef struct {
+    uint32_t n_res;
+    uint32_t c_sr;
+    ConvV3   in_conv;     /* 3 -> c_sr */
+    ConvV3   res[12];     /* n_res x (c_sr -> c_sr, scaled >> 2 + ReLU6) */
+    ConvV3   up_conv;     /* c_sr -> 12 -> PixelShuffle 2x -> 128x128x3 */
+} Stage2ESR;
+
+typedef struct ModelV3 {
     uint32_t rf_steps;
     uint32_t solver;       /* 0=Euler, 1=AB2, 2=Heun */
     uint32_t in_ch;        /* 12 for 64x64 S2D, 3 for 32x32 */
@@ -170,13 +178,16 @@ typedef struct {
     uint32_t cfg_scale_q8;
     uint32_t cfg_tmin_q16;
     uint32_t cfg_tmax_q16;
-    uint32_t flags_v3;     /* bit0 = 128x128 Late-PixelShuffle ESRGAN */
+    uint32_t flags_v3;     /* bit0=esr128, bit1=autoguidance, bit2=stage2_stream */
+    uint32_t num_classes;  /* header[15]: 0->3 (compat), or 8 (coat colors 3..7) */
+    uint32_t stage1_bytes; /* flags_v3 & 4: file offset of Stage-2 blob */
+    uint32_t stage2_bytes; /* flags_v3 & 4: byte length of Stage-2 blob */
 
     uint32_t t_q16[V3_MAX_STEPS + 1];
     const int16_t *t_sin_q11;     /* [(rf_steps+1)*64] */
     ConvV3 t_fc1;                 /* 64 -> 128 */
     ConvV3 t_fc2;                 /* 128 -> 128 */
-    const int16_t *class_emb_q11; /* [3*128] */
+    const int16_t *class_emb_q11; /* [num_classes*128] */
 
     ConvV3     in_conv;
     ResBlockV3 enc_res[3][V3_MAX_RES];
@@ -188,6 +199,7 @@ typedef struct {
     GNV3       out_gn;
     ConvV3     out_conv;
     ConvV3     esr128[5]; /* flags_v3 & 1: 3->32, 3x 32->32 res>>2, 32->12 */
+    struct ModelV3 *bad_model; /* flags_v3 & 2: tiny Autoguidance companion */
 } ModelV3;
 
 /* Workspace pointers (zero static allocation inside header; caller provides ~980 KB total) */
@@ -271,7 +283,46 @@ static int v3_parse_mhsa(const uint8_t **pp, const uint8_t *end, uint32_t c, MHS
     return 0;
 }
 
-static int v3_init_model(const uint8_t *buf, size_t len, ModelV3 *m) {
+static int v3_parse_unet_body(const uint8_t **pp, const uint8_t *end, ModelV3 *m) {
+    if (v3_parse_conv(pp, end, &m->t_fc1) != 0) return -5;
+    if (v3_parse_conv(pp, end, &m->t_fc2) != 0) return -6;
+    if (*pp + (size_t)m->num_classes * 128 * 2 > end) return -7;
+    m->class_emb_q11 = (const int16_t *)(*pp); *pp += (size_t)m->num_classes * 128 * 2;
+
+    if (v3_parse_conv(pp, end, &m->in_conv) != 0) return -8;
+
+    for (uint32_t lvl = 0; lvl < 3; lvl++) {
+        for (uint32_t r = 0; r < m->num_res; r++) {
+            uint32_t ic = (r == 0 && lvl > 0) ? m->ch[lvl - 1] : m->ch[lvl];
+            if (v3_parse_resblock(pp, end, ic, m->ch[lvl], &m->enc_res[lvl][r]) != 0) return -10;
+        }
+        if (m->attn_mask & (1u << lvl)) {
+            if (v3_parse_mhsa(pp, end, m->ch[lvl], &m->enc_attn[lvl]) != 0) return -11;
+        }
+    }
+
+    if (v3_parse_resblock(pp, end, m->ch[2], m->ch[3], &m->bot_res[0]) != 0) return -12;
+    if (m->attn_mask & (1u << 3)) {
+        if (v3_parse_mhsa(pp, end, m->ch[3], &m->bot_attn) != 0) return -13;
+    }
+    if (v3_parse_resblock(pp, end, m->ch[3], m->ch[3], &m->bot_res[1]) != 0) return -14;
+
+    for (int lvl = 2; lvl >= 0; lvl--) {
+        for (uint32_t r = 0; r < m->num_res; r++) {
+            uint32_t ic = (r == 0) ? (m->ch[lvl + 1] + m->ch[lvl]) : m->ch[lvl];
+            if (v3_parse_resblock(pp, end, ic, m->ch[lvl], &m->dec_res[lvl][r]) != 0) return -15;
+        }
+        if (m->attn_mask & (1u << lvl)) {
+            if (v3_parse_mhsa(pp, end, m->ch[lvl], &m->dec_attn[lvl]) != 0) return -16;
+        }
+    }
+
+    if (v3_parse_gn(pp, end, m->ch[0], &m->out_gn) != 0) return -17;
+    if (v3_parse_conv(pp, end, &m->out_conv) != 0) return -18;
+    return 0;
+}
+
+static int v3_init_model_ex(const uint8_t *buf, size_t len, ModelV3 *m, ModelV3 *bad_slot) {
     if (len < 72) return -1;
     const uint8_t *p = buf + 8; /* skip magic */
     const uint8_t *end = buf + len;
@@ -292,10 +343,21 @@ static int v3_init_model(const uint8_t *buf, size_t len, ModelV3 *m) {
     m->cfg_tmin_q16 = v3_read_u32(p); p += 4;
     m->cfg_tmax_q16 = v3_read_u32(p); p += 4;
     m->flags_v3     = v3_read_u32(p); p += 4;
-    p += 4; /* reserved */
+    m->num_classes  = v3_read_u32(p); p += 4;
+    if (m->num_classes == 0) m->num_classes = 3;
+    m->stage1_bytes = 0;
+    m->stage2_bytes = 0;
+    m->bad_model    = NULL;
+
+    if (m->flags_v3 & 4u) {
+        if (p + 8 > end) return -3;
+        m->stage1_bytes = v3_read_u32(p); p += 4;
+        m->stage2_bytes = v3_read_u32(p); p += 4;
+    }
 
     if (m->rf_steps == 0 || m->rf_steps > V3_MAX_STEPS ||
         m->num_res == 0 || m->num_res > V3_MAX_RES ||
+        m->num_classes < 3 || m->num_classes > 32 ||
         (m->in_ch != 3 && m->in_ch != 12) ||
         m->ch[0] > 64 || m->ch[1] > 128 || m->ch[2] > 224 || m->ch[3] > 352) {
         return -3;
@@ -306,47 +368,40 @@ static int v3_init_model(const uint8_t *buf, size_t len, ModelV3 *m) {
     for (size_t i = 0; i < t_cnt; i++) { m->t_q16[i] = v3_read_u32(p); p += 4; }
     m->t_sin_q11 = (const int16_t *)p; p += t_cnt * 64 * 2;
 
-    if (v3_parse_conv(&p, end, &m->t_fc1) != 0) return -5;
-    if (v3_parse_conv(&p, end, &m->t_fc2) != 0) return -6;
-    if (p + 3 * 128 * 2 > end) return -7;
-    m->class_emb_q11 = (const int16_t *)p; p += 3 * 128 * 2;
-
-    if (v3_parse_conv(&p, end, &m->in_conv) != 0) return -8;
-
-    for (uint32_t lvl = 0; lvl < 3; lvl++) {
-        for (uint32_t r = 0; r < m->num_res; r++) {
-            uint32_t ic = (r == 0 && lvl > 0) ? m->ch[lvl - 1] : m->ch[lvl];
-            if (v3_parse_resblock(&p, end, ic, m->ch[lvl], &m->enc_res[lvl][r]) != 0) return -10;
-        }
-        if (m->attn_mask & (1u << lvl)) {
-            if (v3_parse_mhsa(&p, end, m->ch[lvl], &m->enc_attn[lvl]) != 0) return -11;
-        }
-    }
-
-    if (v3_parse_resblock(&p, end, m->ch[2], m->ch[3], &m->bot_res[0]) != 0) return -12;
-    if (m->attn_mask & (1u << 3)) {
-        if (v3_parse_mhsa(&p, end, m->ch[3], &m->bot_attn) != 0) return -13;
-    }
-    if (v3_parse_resblock(&p, end, m->ch[3], m->ch[3], &m->bot_res[1]) != 0) return -14;
-
-    for (int lvl = 2; lvl >= 0; lvl--) {
-        for (uint32_t r = 0; r < m->num_res; r++) {
-            uint32_t ic = (r == 0) ? (m->ch[lvl + 1] + m->ch[lvl]) : m->ch[lvl];
-            if (v3_parse_resblock(&p, end, ic, m->ch[lvl], &m->dec_res[lvl][r]) != 0) return -15;
-        }
-        if (m->attn_mask & (1u << lvl)) {
-            if (v3_parse_mhsa(&p, end, m->ch[lvl], &m->dec_attn[lvl]) != 0) return -16;
-        }
-    }
-
-    if (v3_parse_gn(&p, end, m->ch[0], &m->out_gn) != 0) return -17;
-    if (v3_parse_conv(&p, end, &m->out_conv) != 0) return -18;
+    int rc = v3_parse_unet_body(&p, end, m);
+    if (rc != 0) return rc;
 
     if (m->flags_v3 & 1u) {
         for (int i = 0; i < 5; i++) {
             if (v3_parse_conv(&p, end, &m->esr128[i]) != 0) return -19;
         }
     }
+    if (m->flags_v3 & 2u) {
+        if (!bad_slot || p + 4 > end) return -20;
+        uint32_t bad_len = v3_read_u32(p); p += 4;
+        if (p + bad_len > end) return -21;
+        if (v3_init_model_ex(p, bad_len, bad_slot, NULL) != 0) return -22;
+        m->bad_model = bad_slot;
+        p += bad_len;
+    }
+    return 0;
+}
+
+static inline int v3_init_model(const uint8_t *buf, size_t len, ModelV3 *m) {
+    return v3_init_model_ex(buf, len, m, NULL);
+}
+
+static int v3_init_stage2(const uint8_t *buf, size_t len, Stage2ESR *s2) {
+    if (len < 8) return -1;
+    const uint8_t *p = buf, *end = buf + len;
+    s2->n_res = v3_read_u32(p); p += 4;
+    s2->c_sr  = v3_read_u32(p); p += 4;
+    if (s2->n_res > 12 || s2->c_sr == 0 || s2->c_sr > 64) return -2;
+    if (v3_parse_conv(&p, end, &s2->in_conv) != 0) return -3;
+    for (uint32_t i = 0; i < s2->n_res; i++) {
+        if (v3_parse_conv(&p, end, &s2->res[i]) != 0) return -4;
+    }
+    if (v3_parse_conv(&p, end, &s2->up_conv) != 0) return -5;
     return 0;
 }
 
@@ -764,17 +819,30 @@ static void v3_unet_forward(
     v3_conv(buf_a, v_out, 32, 32, &m->out_conv, wk->w_tmp, 0);
 }
 
-/* Compute CFG-guided velocity v(x_cur, t_idx) into v_dst (uses wk->v_u as uncond scratch) */
+/* Compute guided velocity v(x_cur, t_idx) into v_dst (Autoguidance if flags_v3&2, else CFG) */
 static void v3_eval_velocity(
     const ModelV3 *m, const WorkV3 *wk,
-    const int16_t *x_cur, int16_t *v_dst, int t_idx
+    const int16_t *x_cur, int16_t *v_dst, int t_idx, int cls_id
 ) {
     uint32_t t_val = m->t_q16[t_idx];
-    int use_cfg = (m->cfg_scale_q8 > 256 && t_val >= m->cfg_tmin_q16 && t_val <= m->cfg_tmax_q16);
+    int in_interval = (m->cfg_scale_q8 > 256 && t_val >= m->cfg_tmin_q16 && t_val <= m->cfg_tmax_q16);
     int n = (int)m->in_ch * 32 * 32;
-    if (use_cfg) {
-        v3_unet_forward(m, wk, x_cur, wk->v_u, t_idx, 2); /* uncond */
-        v3_unet_forward(m, wk, x_cur, v_dst,   t_idx, 1); /* Persian cond */
+    if (cls_id < 0 || (uint32_t)cls_id >= m->num_classes) cls_id = 1;
+
+    if (in_interval && (m->flags_v3 & 2u) && m->bad_model) {
+        /* Karras Autoguidance: guide strong model with tiny bad-model companion (~3% MACs) */
+        v3_unet_forward(m->bad_model, wk, x_cur, wk->v_u, t_idx, cls_id);
+        v3_unet_forward(m,            wk, x_cur, v_dst,   t_idx, cls_id);
+        for (int i = 0; i < n; i++) {
+            int32_t vb = (int32_t)wk->v_u[i];
+            int32_t vg = (int32_t)v_dst[i];
+            int32_t v = vb + (((int32_t)m->cfg_scale_q8 * (vg - vb) + 128) >> 8);
+            if (v < -32768) v = -32768; else if (v > 32767) v = 32767;
+            v_dst[i] = (int16_t)v;
+        }
+    } else if (in_interval) {
+        v3_unet_forward(m, wk, x_cur, wk->v_u, t_idx, 2);      /* uncond */
+        v3_unet_forward(m, wk, x_cur, v_dst,   t_idx, cls_id); /* cond */
         for (int i = 0; i < n; i++) {
             int32_t vu = (int32_t)wk->v_u[i];
             int32_t vc = (int32_t)v_dst[i];
@@ -783,12 +851,12 @@ static void v3_eval_velocity(
             v_dst[i] = (int16_t)v;
         }
     } else {
-        v3_unet_forward(m, wk, x_cur, v_dst, t_idx, 1);
+        v3_unet_forward(m, wk, x_cur, v_dst, t_idx, cls_id);
     }
 }
 
 /* One Rectified Flow ODE step (s = 0..rf_steps-1). Writes x0_pred into wk->x_tmp (Q4.11). */
-static void v3_rf_step(const ModelV3 *m, const WorkV3 *wk, uint32_t s) {
+static void v3_rf_step(const ModelV3 *m, const WorkV3 *wk, uint32_t s, int cls_id) {
     int n = (int)m->in_ch * 32 * 32;
     uint32_t t_cur  = m->t_q16[s];
     uint32_t t_next = m->t_q16[s + 1];
@@ -796,7 +864,7 @@ static void v3_rf_step(const ModelV3 *m, const WorkV3 *wk, uint32_t s) {
 
     if (m->solver == 1) {
         /* 2nd-Order Adams-Bashforth (AB2): wk->v2 holds v_prev across steps */
-        v3_eval_velocity(m, wk, wk->x, wk->v1, (int)s);
+        v3_eval_velocity(m, wk, wk->x, wk->v1, (int)s, cls_id);
         for (int i = 0; i < n; i++) {
             int32_t v_eff = (s == 0) ? (int32_t)wk->v1[i] : ((3 * (int32_t)wk->v1[i] - (int32_t)wk->v2[i] + 1) >> 1);
             wk->v2[i] = wk->v1[i];
@@ -809,13 +877,13 @@ static void v3_rf_step(const ModelV3 *m, const WorkV3 *wk, uint32_t s) {
         }
     } else if (m->solver == 2 && s < m->rf_steps - 1) {
         /* 2nd-Order Heun (RK2) */
-        v3_eval_velocity(m, wk, wk->x, wk->v1, (int)s);
+        v3_eval_velocity(m, wk, wk->x, wk->v1, (int)s, cls_id);
         for (int i = 0; i < n; i++) {
             int32_t xp = (int32_t)wk->x[i] - (int32_t)((dt_q16 * (int64_t)wk->v1[i] + 32768) >> 16);
             if (xp < -32768) xp = -32768; else if (xp > 32767) xp = 32767;
             wk->x_tmp[i] = (int16_t)xp;
         }
-        v3_eval_velocity(m, wk, wk->x_tmp, wk->v2, (int)(s + 1));
+        v3_eval_velocity(m, wk, wk->x_tmp, wk->v2, (int)(s + 1), cls_id);
         for (int i = 0; i < n; i++) {
             int32_t v_avg = ((int32_t)wk->v1[i] + (int32_t)wk->v2[i] + 1) >> 1;
             int32_t x0 = (int32_t)wk->x[i] - (int32_t)(((int64_t)t_cur * (int64_t)v_avg + 32768) >> 16);
@@ -827,7 +895,7 @@ static void v3_rf_step(const ModelV3 *m, const WorkV3 *wk, uint32_t s) {
         }
     } else {
         /* Euler (or final step of Heun at t_next == 0) */
-        v3_eval_velocity(m, wk, wk->x, wk->v1, (int)s);
+        v3_eval_velocity(m, wk, wk->x, wk->v1, (int)s, cls_id);
         for (int i = 0; i < n; i++) {
             int32_t x0 = (int32_t)wk->x[i] - (int32_t)(((int64_t)t_cur * (int64_t)wk->v1[i] + 32768) >> 16);
             if (x0 < -V3_Q11_ONE) x0 = -V3_Q11_ONE; else if (x0 > V3_Q11_ONE) x0 = V3_Q11_ONE;
@@ -840,6 +908,27 @@ static void v3_rf_step(const ModelV3 *m, const WorkV3 *wk, uint32_t s) {
             }
             wk->x[i] = (int16_t)xn;
         }
+    }
+}
+
+/* Phase-Level Streamed Stage-2 64->128 ESRGAN runner (called AFTER Stage-1 weights are freed!) */
+static void v3_run_stage2(
+    const Stage2ESR *s2, int16_t *w_tmp,
+    const int16_t *img64, int16_t *esr_a, int16_t *esr_b, int16_t *out128
+) {
+    v3_upsample2x_bilinear(img64, out128, 3, 64, 64);
+    v3_conv(img64, esr_a, 64, 64, &s2->in_conv, w_tmp, 1);
+    int16_t *cur = esr_a, *nxt = esr_b;
+    for (uint32_t i = 0; i < s2->n_res; i++) {
+        v3_conv(cur, nxt, 64, 64, &s2->res[i], w_tmp, 2);
+        int16_t *t = cur; cur = nxt; nxt = t;
+    }
+    v3_conv(cur, nxt, 64, 64, &s2->up_conv, w_tmp, 0);
+    v3_pixel_shuffle_2x(nxt, cur, 3, 64, 64);
+    for (int i = 0; i < 3 * 128 * 128; i++) {
+        int32_t v = (int32_t)out128[i] + (int32_t)cur[i];
+        if (v < -V3_Q11_ONE) v = -V3_Q11_ONE; else if (v > V3_Q11_ONE) v = V3_Q11_ONE;
+        out128[i] = (int16_t)v;
     }
 }
 
