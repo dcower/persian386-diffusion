@@ -407,7 +407,7 @@ self.onmessage = async (e) => {
       return rng >>> 0;
     }
     for (let i = 0; i < 3 * 32 * 32; i++) {
-      let sum = 0;
+      let sum = 6;
       for (let k = 0; k < 12; k++) sum += (xorshift32() & 0xFF) - 128;
       buf_x[i] = sum;
     }

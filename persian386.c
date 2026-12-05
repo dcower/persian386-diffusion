@@ -94,7 +94,7 @@ static int16_t buf_b[64 * 64 * 64];       /* Scratch B: 512 KB */
 
 /* ============================================================
  * Pure-Integer Gaussian PRNG (xorshift32 + Irwin-Hall n=12)
- * Sum of 12 uniforms on [-128, 127] has mean 0, std = 256 (1.0 in Q8.8)
+ * Sum of 12 uniforms on [-128, 127] has mean -6, so start at +6 for exact mean 0, std = 256 (1.0 in Q8.8)
  * ============================================================ */
 static uint32_t rng_state = 0x12345678u;
 
@@ -108,7 +108,7 @@ static uint32_t xorshift32(void) {
 }
 
 static int16_t rand_gauss_q88(void) {
-    int32_t sum = 0;
+    int32_t sum = 6;
     int i;
     for (i = 0; i < 12; i++) {
         int32_t u = (int32_t)(xorshift32() & 0xFFu) - 128;
@@ -483,7 +483,7 @@ static void self_attn_int8(const Model *m, int16_t *x, int16_t *tmp_out, int C, 
     conv1x1_int8(x, v_buf, N, &attn[2]);
 
     for (i = 0; i < N; i++) {
-        int32_t scores[64], w[64], p[64];
+        int32_t scores[64], w[64];
         int32_t max_s = -2147483647, sum_w = 0;
         for (j = 0; j < N; j++) {
             int64_t dot = 0;
@@ -499,11 +499,10 @@ static void self_attn_int8(const Model *m, int16_t *x, int16_t *tmp_out, int C, 
             sum_w += w[j];
         }
         if (sum_w <= 0) sum_w = 1;
-        for (j = 0; j < N; j++) p[j] = (w[j] * 256) / sum_w;
         for (d = 0; d < c_attn; d++) {
             int32_t acc = 0;
-            for (j = 0; j < N; j++) acc += p[j] * (int32_t)v_buf[d * N + j];
-            int32_t val = acc >> 8;
+            for (j = 0; j < N; j++) acc += w[j] * (int32_t)v_buf[d * N + j];
+            int32_t val = (acc >= 0) ? ((acc + (sum_w >> 1)) / sum_w) : ((acc - (sum_w >> 1)) / sum_w);
             if (val < -32768) val = -32768;
             else if (val > 32767) val = 32767;
             ctx_buf[d * N + i] = (int16_t)val;
