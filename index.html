@@ -3,16 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PERSIAN386 — 386 / MS-DOS Persian Cat Diffusion Model</title>
+  <title>PERSIAN386 — 386 / MS-DOS Diffusion Workbench</title>
   <style>
     :root {
-      --bg: #0c0e14;
-      --panel: #151924;
-      --border: #2a324a;
+      --bg: #080a0f;
+      --panel: #10141d;
+      --panel-alt: #161b28;
+      --border: #252e42;
       --text: #e2e8f0;
-      --muted: #94a3b8;
+      --muted: #8b9bb4;
       --accent: #38bdf8;
       --green: #4ade80;
+      --amber: #fbbf24;
     }
     * { box-sizing: border-box; }
     body {
@@ -20,280 +22,409 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.6;
+      line-height: 1.5;
     }
     .wrap {
-      max-width: 960px;
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 2.5rem 1.25rem 4rem;
+      padding: 1.75rem 1.25rem 3.5rem;
     }
     header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 1rem;
       border-bottom: 1px solid var(--border);
-      padding-bottom: 1.5rem;
-      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      margin-bottom: 1.5rem;
     }
     .badge {
       display: inline-block;
-      font-size: 0.78rem;
+      font-size: 0.72rem;
       color: var(--green);
       border: 1px solid var(--green);
-      padding: 0.15rem 0.5rem;
-      border-radius: 4px;
-      margin-bottom: 0.75rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 3px;
+      margin-bottom: 0.4rem;
     }
     h1 {
-      margin: 0 0 0.5rem;
-      font-size: 2rem;
+      margin: 0;
+      font-size: 1.75rem;
       letter-spacing: -0.02em;
     }
     .subtitle {
       color: var(--muted);
-      margin: 0;
+      margin: 0.25rem 0 0;
+      font-size: 0.85rem;
     }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 0.85rem;
-      margin: 1.75rem 0 2.25rem;
-    }
-    .stat {
+    .workbench {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.9rem 1rem;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
     }
-    .stat .label {
+    .wb-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+    }
+    .wb-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .wb-tab {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.3rem 0.7rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .wb-tab.active {
+      color: var(--bg);
+      background: var(--green);
+      border-color: var(--green);
+      font-weight: 700;
+    }
+    .wb-scrubber {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .wb-scrubber input[type="range"] {
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+    .wb-mode {
+      display: flex;
+      gap: 0.35rem;
+    }
+    .wb-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.3rem 0.65rem;
+      font-family: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .wb-btn.active {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .wb-main {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 0;
+    }
+    @media (max-width: 820px) {
+      .wb-main { grid-template-columns: 1fr; }
+    }
+    .wb-viewport {
+      padding: 1rem;
+      border-right: 1px solid var(--border);
+    }
+    @media (max-width: 820px) {
+      .wb-viewport { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    .wb-grid-wrap {
+      position: relative;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .wb-grid-wrap.side-by-side {
+      grid-template-columns: 1fr 1fr;
+    }
+    .wb-img-frame {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #000;
+      cursor: crosshair;
+    }
+    .wb-img-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .wb-img-label {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(8, 10, 15, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.7rem;
+      padding: 0.12rem 0.4rem;
+      border-radius: 3px;
+      pointer-events: none;
+    }
+    .wb-hint {
+      margin: 0.5rem 0 0;
       font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .wb-sidebar {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .wb-title {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--green);
+    }
+    .wb-notes {
+      margin: 0.35rem 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .wb-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+    .wb-stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.5rem 0.65rem;
+    }
+    .wb-stat .k {
+      font-size: 0.68rem;
       color: var(--muted);
       text-transform: uppercase;
     }
-    .stat .val {
-      font-size: 1.15rem;
+    .wb-stat .v {
+      font-size: 0.95rem;
       font-weight: 700;
       color: var(--accent);
-      margin-top: 0.2rem;
     }
-    .gallery {
+    .inspector {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+    .inspector-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+      font-size: 0.78rem;
+    }
+    .inspector-body {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    #zoom-canvas {
+      width: 128px;
+      height: 128px;
+      image-rendering: pixelated;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: #000;
+      flex-shrink: 0;
+    }
+    .inspector-info {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .lower-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1.5rem;
-      margin: 1.5rem 0 2.5rem;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
     }
-    .card {
+    @media (max-width: 820px) {
+      .lower-grid { grid-template-columns: 1fr; }
+    }
+    .panel-box {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 1rem;
     }
-    .card h2 {
-      margin: 0 0 0.35rem;
-      font-size: 1.05rem;
+    .panel-box h2 {
+      margin: 0 0 0.6rem;
+      font-size: 0.98rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .card p {
-      margin: 0 0 0.9rem;
-      font-size: 0.85rem;
-      color: var(--muted);
+    .panel-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
     }
-    .card img {
+    .dos-slot img {
       width: 100%;
       height: auto;
       display: block;
       image-rendering: pixelated;
       border-radius: 6px;
       border: 1px solid var(--border);
+    }
+    .dos-placeholder {
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 2rem 1rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
     }
     pre {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 1rem;
+      padding: 0.9rem 1rem;
       overflow-x: auto;
-      font-size: 0.88rem;
+      font-size: 0.82rem;
+      margin: 0;
     }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     footer {
-      margin-top: 3rem;
-      padding-top: 1.25rem;
+      margin-top: 2rem;
+      padding-top: 1rem;
       border-top: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.85rem;
-    }
-    .hc-section {
-      margin: 2rem 0 2.5rem;
-    }
-    .hc-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-    .hc-header h2 {
-      margin: 0;
-      font-size: 1.25rem;
-    }
-    .hc-meta {
       font-size: 0.8rem;
-      color: var(--muted);
-    }
-    .hc-chart-wrap {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .hc-chart-wrap svg {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-    .hc-cards {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .hc-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1rem;
-    }
-    .hc-card-head {
       display: flex;
       justify-content: space-between;
-      align-items: center;
       flex-wrap: wrap;
       gap: 0.5rem;
-      margin-bottom: 0.5rem;
-    }
-    .hc-version {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--green);
-    }
-    .hc-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      font-size: 0.78rem;
-    }
-    .hc-pill {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0.15rem 0.5rem;
-      color: var(--accent);
-    }
-    .hc-notes {
-      margin: 0 0 0.9rem;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-    .hc-imgs {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 1rem;
-    }
-    .hc-img-box {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-    .hc-img-box span {
-      display: block;
-      margin-bottom: 0.35rem;
-    }
-    .hc-img-box img {
-      width: 100%;
-      height: auto;
-      display: block;
-      image-rendering: pixelated;
-      border-radius: 6px;
-      border: 1px solid var(--border);
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div class="badge">INTEL 80386 &bull; MS-DOS &bull; 8MB RAM &bull; NO FPU</div>
-      <h1>PERSIAN386</h1>
-      <p class="subtitle">
-        A pure fixed-point INT8 diffusion model that generates 32&times;32 RGB Persian cats on a 386-class PC running MS-DOS.
-      </p>
+      <div>
+        <div class="badge">INTEL 80386 &bull; MS-DOS &bull; 8MB RAM &bull; NO FPU</div>
+        <h1>PERSIAN386 Workbench</h1>
+        <p class="subtitle">Pure fixed-point INT8 diffusion generating 32&times;32 RGB Persian cats on a 1991 386 PC.</p>
+      </div>
+      <div class="wb-scrubber" id="hc-status">Loading metrics.json&hellip;</div>
     </header>
 
-    <section class="stats">
-      <div class="stat">
-        <div class="label">Weights (PERSIAN.BIN)</div>
-        <div class="val">124.9 KB</div>
+    <section class="workbench">
+      <div class="wb-bar">
+        <div class="wb-tabs" id="wb-tabs"></div>
+        <div class="wb-scrubber">
+          <span>Scrub:</span>
+          <input type="range" id="wb-slider" min="0" max="0" value="0" />
+        </div>
+        <div class="wb-mode">
+          <button class="wb-btn active" data-mode="c">386 INT8 C</button>
+          <button class="wb-btn" data-mode="torch">PyTorch FP32</button>
+          <button class="wb-btn" data-mode="both">Side-by-Side</button>
+        </div>
       </div>
-      <div class="stat">
-        <div class="label">Total Runtime RAM</div>
-        <div class="val">&lt; 450 KB</div>
-      </div>
-      <div class="stat">
-        <div class="label">Arithmetic</div>
-        <div class="val">INT8 / Q8.8</div>
-      </div>
-      <div class="stat">
-        <div class="label">Sampler</div>
-        <div class="val">20-Step DDIM</div>
+
+      <div class="wb-main">
+        <div class="wb-viewport">
+          <div class="wb-grid-wrap" id="wb-grid-wrap"></div>
+          <p class="wb-hint">Click any of the 16 tiles above to inspect it in the 32&times;32 Zoom &amp; VGA Mode 13h simulator.</p>
+        </div>
+
+        <div class="wb-sidebar">
+          <div>
+            <h2 class="wb-title" id="wb-title">—</h2>
+            <p class="wb-notes" id="wb-notes"></p>
+          </div>
+
+          <div class="wb-stats">
+            <div class="wb-stat"><div class="k">Final Loss</div><div class="v" id="st-loss">—</div></div>
+            <div class="wb-stat"><div class="k">PERSIAN.BIN</div><div class="v" id="st-bin">—</div></div>
+            <div class="wb-stat"><div class="k">Runtime RAM</div><div class="v" id="st-ram">—</div></div>
+            <div class="wb-stat"><div class="k">Epochs / Params</div><div class="v" id="st-ep">—</div></div>
+          </div>
+
+          <div class="inspector">
+            <div class="inspector-head">
+              <span id="insp-label">Tile Inspector (seed 1)</span>
+              <button class="wb-btn" id="vga-toggle" aria-pressed="false">VGA Mode 13h: OFF</button>
+            </div>
+            <div class="inspector-body">
+              <canvas id="zoom-canvas" width="32" height="32"></canvas>
+              <div class="inspector-info" id="insp-info">
+                32&times;32 native resolution.<br/>
+                Toggle <strong>VGA Mode 13h</strong> to quantize live to the 6&times;6&times;6 (216-color) MS-DOS DAC palette.
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="gallery">
-      <div class="card">
-        <h2>386 Pure-Integer C Engine (INT8)</h2>
-        <p>Generated by <code>persian386.c</code> + <code>PERSIAN.BIN</code> with zero floating-point operations (Irwin-Hall integer Gaussian PRNG, per-channel INT8 weights, Q8.8 activations).</p>
-        <img src="out/c_int8_samples.png" alt="16 Persian cats generated by persian386.c INT8 engine" />
+    <section class="lower-grid">
+      <div class="panel-box">
+        <h2>
+          <span>Hillclimbing Loss Curve</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-weight:400;">Click a point to jump</span>
+        </h2>
+        <svg id="hc-chart" viewBox="0 0 560 200" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
-      <div class="card">
-        <h2>PyTorch Float32 Reference</h2>
-        <p>EMA checkpoint at epoch 800 trained on 200 Persian cat images from Oxford-IIIT Pet (<code>timm/oxford-iiit-pet</code>) with horizontal-flip augmentation.</p>
-        <img src="out/samples_ep0800.png" alt="16 Persian cats generated by PyTorch float32 reference" />
-      </div>
-    </section>
 
-    <section class="hc-section" id="hillclimbing">
-      <div class="hc-header">
-        <h2>Hillclimbing Progress</h2>
-        <span class="hc-meta" id="hc-status">Loading metrics.json&hellip;</span>
+      <div class="panel-box dos-slot">
+        <h2>
+          <span>Real 386 / MS-DOS Verification</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-weight:400;">DOSBox 8MB RAM</span>
+        </h2>
+        <img id="dos-img" src="out/dosbox_vga.png" alt="PERSIAN.EXE running in MS-DOS VGA Mode 13h" style="display:none;" onload="this.style.display='block';document.getElementById('dos-wait').style.display='none';" />
+        <div class="dos-placeholder" id="dos-wait">
+          Waiting for <code>out/dosbox_vga.png</code> from DOSBox 386 + CWSDPMI verification&hellip;
+        </div>
       </div>
-      <div class="hc-chart-wrap" id="hc-chart-wrap" style="display:none;">
-        <svg id="hc-chart" viewBox="0 0 720 220" preserveAspectRatio="xMidYMid meet"></svg>
-      </div>
-      <div class="hc-cards" id="hc-cards"></div>
-    </section>
-
-    <section class="card" style="margin-bottom: 2rem;">
-      <h2>Training Dataset Sample (32&times;32)</h2>
-      <p>Center-cropped and resized Persian cat images from Oxford-IIIT Pet used to train the 118K-parameter Tiny U-Net.</p>
-      <img src="data/persian_dataset_grid.png" alt="Persian cat training dataset grid" />
     </section>
 
     <section>
-      <h2>Build &amp; Run on MS-DOS</h2>
-      <pre><code># DJGPP (32-bit DPMI + CWSDPMI)
+      <pre><code># Build &amp; Run on MS-DOS (DJGPP 32-bit DPMI + CWSDPMI)
 gcc -O2 -march=i386 -Wall persian386.c -o PERSIAN.EXE
-PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN
-
-# OpenWatcom (DOS/4GW)
-wcl386 -3r -ox persian386.c -fe=PERSIAN.EXE</code></pre>
+PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
     </section>
 
     <footer>
-      Source code &amp; weights: <a href="https://github.com/dcower/persian386-diffusion">github.com/dcower/persian386-diffusion</a>
+      <span>Source &amp; weights: <a href="https://github.com/dcower/persian386-diffusion">github.com/dcower/persian386-diffusion</a></span>
+      <span>200 aligned Persian cat faces &bull; 4-level Tiny U-Net &bull; Pure-integer Q8.8</span>
     </footer>
   </div>
+
   <script>
     (function () {
+      let iters = [];
+      let activeIdx = 0;
+      let viewMode = 'c';
+      let vgaMode = false;
+      let selectedTile = { row: 0, col: 0 };
+
       const statusEl = document.getElementById('hc-status');
-      const chartWrap = document.getElementById('hc-chart-wrap');
+      const tabsEl = document.getElementById('wb-tabs');
+      const sliderEl = document.getElementById('wb-slider');
+      const gridWrap = document.getElementById('wb-grid-wrap');
       const chartSvg = document.getElementById('hc-chart');
-      const cardsEl = document.getElementById('hc-cards');
+      const vgaBtn = document.getElementById('vga-toggle');
+      const zoomCanvas = document.getElementById('zoom-canvas');
+      const zoomCtx = zoomCanvas.getContext('2d');
 
       function esc(s) {
         return String(s == null ? '' : s)
@@ -301,27 +432,93 @@ wcl386 -3r -ox persian386.c -fe=PERSIAN.EXE</code></pre>
           .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
-      function renderChart(iters) {
+      function drawTile(imgEl) {
+        if (!imgEl || !imgEl.complete || !imgEl.naturalWidth) return;
+        const tw = imgEl.naturalWidth / 4;
+        const th = imgEl.naturalHeight / 4;
+        zoomCtx.imageSmoothingEnabled = false;
+        zoomCtx.clearRect(0, 0, 32, 32);
+        zoomCtx.drawImage(
+          imgEl,
+          selectedTile.col * tw, selectedTile.row * th, tw, th,
+          0, 0, 32, 32
+        );
+        if (vgaMode) {
+          const imgData = zoomCtx.getImageData(0, 0, 32, 32);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            d[i] = Math.round(d[i] / 51) * 51;
+            d[i + 1] = Math.round(d[i + 1] / 51) * 51;
+            d[i + 2] = Math.round(d[i + 2] / 51) * 51;
+          }
+          zoomCtx.putImageData(imgData, 0, 0);
+        }
+        const seed = selectedTile.row * 4 + selectedTile.col + 1;
+        document.getElementById('insp-label').textContent = `Tile Inspector (seed ${seed})`;
+      }
+
+      function renderWorkbench() {
+        if (!iters.length) return;
+        const it = iters[activeIdx];
+        const ver = it.version || it.id || ('v' + (activeIdx + 1));
+
+        document.querySelectorAll('.wb-tab').forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+        sliderEl.value = activeIdx;
+
+        document.getElementById('wb-title').textContent = `${ver}${it.title ? ' — ' + it.title : ''}`;
+        document.getElementById('wb-notes').textContent = it.notes || it.description || '';
+        const loss = it.final_loss ?? it.loss;
+        document.getElementById('st-loss').textContent = loss != null ? Number(loss).toFixed(4) : '—';
+        document.getElementById('st-bin').textContent = it.bin_kb != null ? `${it.bin_kb} KB` : '—';
+        document.getElementById('st-ram').textContent = it.ram_kb != null ? `~${it.ram_kb} KB` : '—';
+        const ep = it.epochs != null ? `${it.epochs} ep` : '—';
+        const pr = it.params != null ? `${Math.round(it.params / 1000)}K` : '—';
+        document.getElementById('st-ep').textContent = `${ep} / ${pr}`;
+
+        const cSrc = it.c_int8_img || it.c_img || `out/${ver}_c_int8.png`;
+        const tSrc = it.pytorch_img || it.torch_image || `out/${ver}_pytorch.png`;
+
+        gridWrap.className = 'wb-grid-wrap' + (viewMode === 'both' ? ' side-by-side' : '');
+        const frames = [];
+        if (viewMode === 'c' || viewMode === 'both') {
+          frames.push(`<div class="wb-img-frame"><span class="wb-img-label">${esc(ver)} 386 INT8 C</span><img id="img-c" src="${esc(cSrc)}" alt="${esc(ver)} 386 INT8 C" crossorigin="anonymous" /></div>`);
+        }
+        if (viewMode === 'torch' || viewMode === 'both') {
+          frames.push(`<div class="wb-img-frame"><span class="wb-img-label">${esc(ver)} PyTorch FP32</span><img id="img-t" src="${esc(tSrc)}" alt="${esc(ver)} PyTorch FP32" crossorigin="anonymous" /></div>`);
+        }
+        gridWrap.innerHTML = frames.join('');
+
+        gridWrap.querySelectorAll('.wb-img-frame img').forEach(img => {
+          img.addEventListener('load', () => {
+            if (img.id === 'img-c' || viewMode === 'torch') drawTile(img);
+          });
+          img.addEventListener('click', (e) => {
+            const rect = img.getBoundingClientRect();
+            const col = Math.min(3, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * 4)));
+            const row = Math.min(3, Math.max(0, Math.floor(((e.clientY - rect.top) / rect.height) * 4)));
+            selectedTile = { row, col };
+            drawTile(img);
+          });
+        });
+
+        renderChart();
+      }
+
+      function renderChart() {
         const pts = iters.map((it, i) => ({
+          idx: i,
           label: it.version || it.id || ('v' + (i + 1)),
-          loss: Number(it.loss ?? it.final_loss ?? it.train_loss),
-          quality: Number(it.quality ?? it.score ?? it.fid)
+          loss: Number(it.final_loss ?? it.loss)
         })).filter(p => Number.isFinite(p.loss));
 
-        if (!pts.length) {
-          chartWrap.style.display = 'none';
-          return;
-        }
-        chartWrap.style.display = 'block';
-
-        const W = 720, H = 220, padL = 56, padR = 24, padT = 22, padB = 34;
+        if (!pts.length) { chartSvg.innerHTML = ''; return; }
+        const W = 560, H = 200, padL = 50, padR = 24, padT = 20, padB = 30;
         const plotW = W - padL - padR, plotH = H - padT - padB;
-        const losses = pts.map(p => p.loss);
-        let minL = Math.min(...losses), maxL = Math.max(...losses);
-        if (minL === maxL) { minL -= 0.05; maxL += 0.05; }
-        const padRange = (maxL - minL) * 0.12;
-        minL = Math.max(0, minL - padRange);
-        maxL = maxL + padRange;
+        let minL = Math.min(...pts.map(p => p.loss)), maxL = Math.max(...pts.map(p => p.loss));
+        if (minL === maxL) { minL -= 0.02; maxL += 0.02; }
+        const pad = (maxL - minL) * 0.15;
+        minL = Math.max(0, minL - pad);
+        maxL = maxL + pad;
 
         const xAt = i => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
         const yAt = v => padT + (1 - (v - minL) / (maxL - minL)) * plotH;
@@ -330,83 +527,77 @@ wcl386 -3r -ox persian386.c -fe=PERSIAN.EXE</code></pre>
         for (let g = 0; g <= 4; g++) {
           const y = padT + (g / 4) * plotH;
           const val = maxL - (g / 4) * (maxL - minL);
-          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#2a324a" stroke-dasharray="3,3"/>`;
-          svg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11">${val.toFixed(3)}</text>`;
+          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#252e42" stroke-dasharray="3,3"/>`;
+          svg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8b9bb4" font-size="10">${val.toFixed(3)}</text>`;
         }
-
         if (pts.length > 1) {
           const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.loss).toFixed(1)}`).join(' ');
           svg += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;
         }
-
         pts.forEach((p, i) => {
           const x = xAt(i), y = yAt(p.loss);
-          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#4ade80" stroke="#0c0e14" stroke-width="1.5"/>`;
-          svg += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11">${p.loss.toFixed(4)}</text>`;
-          svg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="11">${esc(p.label)}</text>`;
+          const isAct = p.idx === activeIdx;
+          svg += `<g style="cursor:pointer" data-idx="${p.idx}">`;
+          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 6 : 4.5}" fill="${isAct ? '#4ade80' : '#38bdf8'}" stroke="#080a0f" stroke-width="1.5"/>`;
+          svg += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="10">${p.loss.toFixed(4)}</text>`;
+          svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isAct ? '#4ade80' : '#8b9bb4'}" font-size="11">${esc(p.label)}</text>`;
+          svg += `</g>`;
         });
-
         chartSvg.innerHTML = svg;
+        chartSvg.querySelectorAll('g[data-idx]').forEach(g => {
+          g.addEventListener('click', () => {
+            activeIdx = Number(g.dataset.idx);
+            renderWorkbench();
+          });
+        });
       }
 
-      function renderCards(iters) {
-        if (!iters.length) {
-          cardsEl.innerHTML = '<div class="hc-card"><p class="hc-notes" style="margin:0;">No iterations recorded yet. Waiting for first hillclimb run.</p></div>';
-          return;
-        }
-        cardsEl.innerHTML = iters.map((it, i) => {
-          const ver = it.version || it.id || ('v' + (i + 1));
-          const title = it.title ? ` — ${it.title}` : '';
-          const loss = it.loss ?? it.final_loss ?? it.train_loss;
-          const size = it.bin_kb ?? it.model_size ?? it.size_kb ?? it.weights_kb;
-          const ram = it.ram_kb ?? it.ram;
-          const epochs = it.epochs;
-          const qual = it.quality ?? it.score ?? it.fid;
-          const notes = it.notes || it.description || '';
-          const torchImg = it.pytorch_img || it.torch_image || `out/${ver}_pytorch.png`;
-          const cImg = it.c_int8_img || it.c_img || it.int8_image || `out/${ver}_c_int8.png`;
+      document.querySelectorAll('.wb-mode .wb-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          viewMode = btn.dataset.mode;
+          document.querySelectorAll('.wb-mode .wb-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderWorkbench();
+        });
+      });
 
-          const pills = [];
-          if (loss != null) pills.push(`<span class="hc-pill">Loss: ${esc(typeof loss === 'number' ? loss.toFixed(4) : loss)}</span>`);
-          if (epochs != null) pills.push(`<span class="hc-pill">Epochs: ${esc(epochs)}</span>`);
-          if (qual != null) pills.push(`<span class="hc-pill">Quality: ${esc(qual)}</span>`);
-          if (size != null) pills.push(`<span class="hc-pill">Model: ${esc(size)}${typeof size === 'number' ? ' KB' : ''}</span>`);
-          if (ram != null) pills.push(`<span class="hc-pill">RAM: ${esc(ram)}${typeof ram === 'number' ? ' KB' : ''}</span>`);
+      sliderEl.addEventListener('input', () => {
+        activeIdx = Number(sliderEl.value);
+        renderWorkbench();
+      });
 
-          return `
-            <div class="hc-card">
-              <div class="hc-card-head">
-                <span class="hc-version">${esc(ver)}${esc(title)}</span>
-                <div class="hc-pills">${pills.join('')}</div>
-              </div>
-              ${notes ? `<p class="hc-notes">${esc(notes)}</p>` : ''}
-              <div class="hc-imgs">
-                <div class="hc-img-box">
-                  <span>PyTorch Float32</span>
-                  <img src="${esc(torchImg)}" alt="${esc(ver)} PyTorch Float32" onerror="this.style.display='none'" />
-                </div>
-                <div class="hc-img-box">
-                  <span>386 INT8 C Engine</span>
-                  <img src="${esc(cImg)}" alt="${esc(ver)} 386 INT8 C Engine" onerror="this.style.display='none'" />
-                </div>
-              </div>
-            </div>`;
-        }).join('');
-      }
+      vgaBtn.addEventListener('click', () => {
+        vgaMode = !vgaMode;
+        vgaBtn.classList.toggle('active', vgaMode);
+        vgaBtn.textContent = `VGA Mode 13h: ${vgaMode ? 'ON' : 'OFF'}`;
+        const img = document.getElementById('img-c') || document.getElementById('img-t');
+        drawTile(img);
+      });
 
       async function loadMetrics() {
         try {
           const res = await fetch('metrics.json?t=' + Date.now());
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
-          const iters = Array.isArray(data) ? data : (data.iterations || []);
+          const next = Array.isArray(data) ? data : (data.iterations || []);
+          const changed = next.length !== iters.length;
+          iters = next;
           statusEl.textContent = `${iters.length} iteration${iters.length === 1 ? '' : 's'} logged`;
-          renderChart(iters);
-          renderCards(iters);
+          if (changed || !tabsEl.children.length) {
+            activeIdx = Math.max(0, iters.length - 1);
+            sliderEl.max = Math.max(0, iters.length - 1);
+            tabsEl.innerHTML = iters.map((it, i) =>
+              `<button class="wb-tab${i === activeIdx ? ' active' : ''}" data-idx="${i}">${esc(it.version || it.id || ('v' + (i + 1)))}</button>`
+            ).join('');
+            tabsEl.querySelectorAll('.wb-tab').forEach(b => {
+              b.addEventListener('click', () => {
+                activeIdx = Number(b.dataset.idx);
+                renderWorkbench();
+              });
+            });
+            renderWorkbench();
+          }
         } catch (err) {
           statusEl.textContent = 'Waiting for metrics.json';
-          renderChart([]);
-          renderCards([]);
         }
       }
 
