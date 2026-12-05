@@ -2,61 +2,61 @@
   {
     "seed": 20,
     "file": "out/dos_vga_seed20.png",
-    "label": "Vibrant Ginger Show Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Rich marmalade-gold coat, odd copper & blue eyes, pink nose"
+    "label": "Ginger Show Persian",
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 29,
     "file": "out/dos_vga_seed29.png",
-    "label": "Sunny Orange Tabby Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Bright golden-orange tabby with green eyes against sky blue"
+    "label": "Orange Tabby Persian",
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 17,
     "file": "out/dos_vga_seed17.png",
     "label": "Golden Lion-Mane Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Warm honey-gold fluffy mane, classic flat Persian face"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 28,
     "file": "out/dos_vga_seed28.png",
     "label": "Marmalade & White Bi-Color",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Ginger-and-white ruff, amber eyes, pink nose"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 26,
     "file": "out/dos_vga_seed26.png",
     "label": "Snow-White Copper-Eyed Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Bright white coat with vivid copper eye on dark backdrop"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 2,
     "file": "out/dos_vga_seed2.png",
     "label": "Emerald-Eyed Tabby Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Glowing green eyes with warm brown-gold tabby fur"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 5,
     "file": "out/dos_vga_seed5.png",
-    "label": "Peachy Cream Fluffball",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Warm peach-cream coat with golden eyes"
+    "label": "Peachy Cream Persian",
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 12,
     "file": "out/dos_vga_seed12.png",
     "label": "Garden Cream Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Cream tabby Persian framed by lush green foliage"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 18,
     "file": "out/dos_vga_seed18.png",
     "label": "Blue-Eyed Lynx Point Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Creamy silver coat with icy blue-green eyes"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   },
   {
     "seed": 23,
     "file": "out/dos_vga_seed23.png",
     "label": "Warm Amber Persian",
-    "palette_note": "VGA Mode 13h 320x200x256 (6x6x6 RGB DAC + 2x2 Bayer dither) \u2014 Rich golden-amber fur, classic grumpy Persian expression"
+    "palette_note": "64x64 v15, adaptive 256-color VGA Mode 13h"
   }
 ]

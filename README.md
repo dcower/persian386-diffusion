@@ -41,6 +41,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v12** | **64×64 Pure-Integer 2× Super-Res (`flags=7`)** | 2,841.1 KB | ~3,615 KB | — | 74.5% / 394.0 | 64×64 native benchmark (`pt 81.9% / 291.0`); 3× zoom VGA 13h |
 | **v13** | 64×64 Full-QAT Super-Res (`flags=7`) | 2,841.1 KB | ~3,615 KB | — | 73.2% / 410.3 | 64×64 native benchmark (`pt 80.7% / 307.2`); silky-smooth 64×64 |
 | **v14** | 64×64 Blind-Degradation SR (`flags=7`) | 2,841.1 KB | ~3,615 KB | — | 73.2% / 426.6 | 64×64 native benchmark (`pt 80.2% / 322.5`); v12 remains 64×64 best |
+| **v15** | **8MB Max-Memory (`64→128→224→352` + 64ch SR)** | 5,399.5 KB | ~6,702 KB | — | **77.6% / 332.7** | 64×64 native (`pt 82.2% / 264.9`); adaptive 256-color VGA 13h |
 
 ## Results
 

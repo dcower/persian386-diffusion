@@ -242,6 +242,24 @@
       "persian_sim": 80.15,
       "c_int8_fid": 426.56,
       "c_int8_sim": 73.16
+    },
+    {
+      "id": "v15",
+      "title": "8MB Max-Memory Edition (64\u2192128\u2192224\u2192352 + 4x4 Attn + 64ch 64x64 SR)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 5407174,
+      "bin_kb": 5399.5,
+      "ram_kb": 6702,
+      "epochs": 590,
+      "final_loss": 0.0474,
+      "notes": "8MB Max-Memory Edition (flags=7, 5399.5 KB PERSIAN.BIN, ~6702 KB RAM inside 8 MB 386 budget). Nearly 2x wider 64\u2192128\u2192224\u2192352 residual U-Net (5.29M params) + 4x4 pure-integer self-attention + 4x wider 64-channel 64x64 super-res refiner (115K params, L1=0.0474, perc=0.2070), 40-step DDIM, cfg=2.50.",
+      "pytorch_img": "out/v15_pytorch.png",
+      "c_int8_img": "out/v15_c_int8.png",
+      "persian_fid": 264.93,
+      "persian_sim": 82.17,
+      "c_int8_fid": 332.71,
+      "c_int8_sim": 77.55
     }
   ]
 }
