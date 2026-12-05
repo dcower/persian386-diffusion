@@ -278,6 +278,24 @@
       "persian_sim": 82.3,
       "c_int8_fid": 328.52,
       "c_int8_sim": 77.47
+    },
+    {
+      "id": "v17",
+      "title": "8MB Max-Memory + 8x8 & 4x4 Self-Attention + INT8/Q4.11 QAT (flags=31)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 5464934,
+      "bin_kb": 5505.2,
+      "ram_kb": 6839,
+      "epochs": 710,
+      "final_loss": 0.0474,
+      "notes": "Full-stack 386 flagship (flags=31, 5505.2 KB PERSIAN.BIN, ~6839 KB RAM inside 8 MB). Added 8x8 pure-integer self-attention after dec3_b (64 tokens, 224<->64, +57 KB) alongside 4x4 bottleneck self-attention, and fine-tuned both the 5.35M U-Net and 64ch 64x64 SR refiner with exact STE per-channel INT8 weight + Q4.11 activation QAT (50-step DDIM, cfg=2.50).",
+      "pytorch_img": "out/v17_pytorch.png",
+      "c_int8_img": "out/v17_c_int8.png",
+      "persian_fid": 279.25,
+      "persian_sim": 81.45,
+      "c_int8_fid": 328.8,
+      "c_int8_sim": 78.12
     }
   ]
 }

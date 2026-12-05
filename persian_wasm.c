@@ -65,6 +65,10 @@ typedef struct {
     ConvLayer layers[MAX_LAYERS];
     Conv1x1   attn[4];
     ConvLayer sr[5];
+    Conv1x1   attn8[4];
+    uint32_t  sr_ddim_steps;
+    DDIMStep  sr_sched[MAX_STEPS];
+    ConvLayer sr_diff[5];
 } Model;
 
 static Model g_model;
@@ -72,12 +76,13 @@ static Model g_model;
 /* 8 MB static buffer for PERSIAN.BIN (zero-copy in wasm32 linear memory) */
 static uint8_t g_bin_buf[8 * 1024 * 1024];
 
-/* Static activation buffers (~1.3 MB, supports up to 64->128->224->352 + 64ch 64x64 SR) */
+/* Static activation buffers (~1.38 MB, supports up to 64->128->224->352 + 64ch 64x64 SR) */
 static int16_t buf_x[3 * 32 * 32];
 static int16_t buf_x0[3 * 32 * 32];
 static int16_t buf_eps[3 * 32 * 32];
 static int16_t buf_eps_u[3 * 32 * 32];
 static int16_t buf_sr_in[3 * 64 * 64];
+static int16_t buf_sr_x[6 * 64 * 64];
 static int16_t buf_s1[64 * 32 * 32];
 static int16_t buf_s2[128 * 16 * 16];
 static int16_t buf_s3[224 * 8 * 8];
@@ -211,6 +216,51 @@ int32_t wasm_init_model(uint32_t len) {
         }
     }
 
+    if (g_model.flags & 16u) {
+        for (int i = 0; i < 4; i++) {
+            if (p + 8 > end) return -13;
+            Conv1x1 *a = &g_model.attn8[i];
+            a->in_c  = read_u32(p); p += 4;
+            a->out_c = read_u32(p); p += 4;
+            size_t s_bytes = (size_t)a->out_c * 4;
+            size_t w_bytes = (size_t)a->out_c * a->in_c;
+            size_t b_bytes = (size_t)a->out_c * 4;
+            if (p + s_bytes + w_bytes + b_bytes > end) return -14;
+            a->scale_q16 = (const int32_t *)p; p += s_bytes;
+            a->weights   = (const int8_t *)p;  p += w_bytes;
+            a->bias      = (const int32_t *)p; p += b_bytes;
+        }
+    }
+
+    if (g_model.flags & 32u) {
+        if (p + 4 > end) return -15;
+        g_model.sr_ddim_steps = read_u32(p); p += 4;
+        if (g_model.sr_ddim_steps == 0 || g_model.sr_ddim_steps > MAX_STEPS) return -16;
+        size_t s_sched = (size_t)g_model.sr_ddim_steps * sizeof(DDIMStep);
+        if (p + s_sched > end) return -17;
+        my_memcpy(g_model.sr_sched, p, s_sched); p += s_sched;
+        for (int i = 0; i < 5; i++) {
+            if (p + 16 > end) return -18;
+            ConvLayer *l = &g_model.sr_diff[i];
+            l->in_c      = read_u32(p); p += 4;
+            l->out_c     = read_u32(p); p += 4;
+            l->has_time  = read_u32(p); p += 4;
+            l->has_relu6 = read_u32(p); p += 4;
+            size_t s_bytes = (size_t)l->out_c * 4;
+            size_t w_bytes = (size_t)l->out_c * l->in_c * 9;
+            size_t b_bytes = (size_t)l->out_c * 4;
+            if (p + s_bytes + w_bytes + b_bytes > end) return -19;
+            l->scale_q16 = (const int32_t *)p; p += s_bytes;
+            l->weights   = (const int8_t *)p;  p += w_bytes;
+            l->bias      = (const int32_t *)p; p += b_bytes;
+            if (l->has_time) {
+                size_t tb_bytes = (size_t)g_model.sr_ddim_steps * l->out_c * 2;
+                if (p + tb_bytes > end) return -20;
+                l->time_bias = (const int16_t *)p; p += tb_bytes;
+            } else { l->time_bias = NULL; }
+        }
+    }
+
     return 0;
 }
 
@@ -218,7 +268,7 @@ EXPORT("wasm_get_ddim_steps") uint32_t wasm_get_ddim_steps(void) { return g_mode
 EXPORT("wasm_get_flags")      uint32_t wasm_get_flags(void)      { return g_model.flags; }
 EXPORT("wasm_get_num_layers") uint32_t wasm_get_num_layers(void) { return g_model.num_layers; }
 EXPORT("wasm_get_cfg_q8")     uint32_t wasm_get_cfg_q8(void)     { return g_model.cfg_scale_q8; }
-EXPORT("wasm_get_out_size")   uint32_t wasm_get_out_size(void)   { return (g_model.flags & 4u) ? 64u : 32u; }
+EXPORT("wasm_get_out_size")   uint32_t wasm_get_out_size(void)   { return (g_model.flags & (4u | 32u)) ? 64u : 32u; }
 
 /* Fast unrolled 3x3 INT8 convolution (interior pixels have zero bounds checks) */
 static void conv3x3_int8(
@@ -371,51 +421,51 @@ static void conv1x1_int8(const int16_t *in, int16_t *out, int N, const Conv1x1 *
     }
 }
 
-static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, int C) {
-    static int16_t q_buf[128 * 16];
-    static int16_t k_buf[128 * 16];
-    static int16_t v_buf[128 * 16];
-    static int16_t ctx_buf[128 * 16];
-    int c_attn = (int)m->attn[0].out_c;
+static void self_attn_int8(const Model *m, int16_t *x, int16_t *tmp_out, int C, int N, const Conv1x1 *attn) {
+    static int16_t q_buf[128 * 64];
+    static int16_t k_buf[128 * 64];
+    static int16_t v_buf[128 * 64];
+    static int16_t ctx_buf[128 * 64];
+    int c_attn = (int)attn[0].out_c;
     int q11 = (m->flags & 8u) ? 1 : 0;
     int score_shift = q11 ? 14 : 11;
     int diff_shift  = q11 ? 6  : 3;
     int relu6_max   = q11 ? (6 * 2048) : RELU6_MAX;
 
-    conv1x1_int8(x, q_buf, 16, &m->attn[0]);
-    conv1x1_int8(x, k_buf, 16, &m->attn[1]);
-    conv1x1_int8(x, v_buf, 16, &m->attn[2]);
+    conv1x1_int8(x, q_buf, N, &attn[0]);
+    conv1x1_int8(x, k_buf, N, &attn[1]);
+    conv1x1_int8(x, v_buf, N, &attn[2]);
 
-    for (int i = 0; i < 16; i++) {
-        int32_t scores[16], w[16], p[16];
+    for (int i = 0; i < N; i++) {
+        int32_t scores[64], w[64], p[64];
         int32_t max_s = -2147483647, sum_w = 0;
-        for (int j = 0; j < 16; j++) {
+        for (int j = 0; j < N; j++) {
             int64_t dot = 0;
             for (int d = 0; d < c_attn; d++) {
-                dot += (int64_t)q_buf[d * 16 + i] * (int64_t)k_buf[d * 16 + j];
+                dot += (int64_t)q_buf[d * N + i] * (int64_t)k_buf[d * N + j];
             }
             scores[j] = (int32_t)(dot >> score_shift);
             if (scores[j] > max_s) max_s = scores[j];
         }
-        for (int j = 0; j < 16; j++) {
+        for (int j = 0; j < N; j++) {
             int32_t diff = (max_s - scores[j]) >> diff_shift;
             w[j] = (diff >= 256) ? 0 : (int32_t)EXP_LUT[diff];
             sum_w += w[j];
         }
         if (sum_w <= 0) sum_w = 1;
-        for (int j = 0; j < 16; j++) p[j] = (w[j] * 256) / sum_w;
+        for (int j = 0; j < N; j++) p[j] = (w[j] * 256) / sum_w;
         for (int d = 0; d < c_attn; d++) {
             int32_t acc = 0;
-            for (int j = 0; j < 16; j++) acc += p[j] * (int32_t)v_buf[d * 16 + j];
+            for (int j = 0; j < N; j++) acc += p[j] * (int32_t)v_buf[d * N + j];
             int32_t val = acc >> 8;
             if (val < -32768) val = -32768;
             else if (val > 32767) val = 32767;
-            ctx_buf[d * 16 + i] = (int16_t)val;
+            ctx_buf[d * N + i] = (int16_t)val;
         }
     }
 
-    conv1x1_int8(ctx_buf, tmp_out, 16, &m->attn[3]);
-    for (int c = 0; c < C * 16; c++) {
+    conv1x1_int8(ctx_buf, tmp_out, N, &attn[3]);
+    for (int c = 0; c < C * N; c++) {
         int32_t val = (int32_t)x[c] + (int32_t)tmp_out[c];
         if (val < 0) val = 0;
         else if (val > relu6_max) val = relu6_max;
@@ -477,13 +527,16 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
     conv3x3_int8(buf_a, buf_b, 4, 4, &m->layers[6], step, tb_offset, 0, r6);
     conv3x3_int8(buf_b, buf_a, 4, 4, &m->layers[7], step, tb_offset, res, r6);
     if (m->flags & 2u) {
-        bottleneck_attn_4x4(m, buf_a, buf_b, c4);
+        self_attn_int8(m, buf_a, buf_b, c4, 16, m->attn);
     }
 
     upsample2x_nearest(buf_a, buf_b, c4, 4, 4);
     my_memcpy(buf_b + c4 * 8 * 8, buf_s3, (size_t)c3 * 8 * 8 * sizeof(int16_t));
     conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[8], step, tb_offset, 0, r6);
     conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[9], step, tb_offset, res, r6);
+    if (m->flags & 16u) {
+        self_attn_int8(m, buf_b, buf_a, c3, 64, m->attn8);
+    }
 
     upsample2x_nearest(buf_b, buf_a, c3, 8, 8);
     my_memcpy(buf_a + c3 * 16 * 16, buf_s2, (size_t)c2 * 16 * 16 * sizeof(int16_t));
@@ -557,6 +610,36 @@ int16_t *wasm_finish_sr(void) {
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     int q_one = q11 ? 2048 : Q8_ONE;
     int r6 = q11 ? (6 * 2048) : RELU6_MAX;
+    if (g_model.flags & 32u) {
+        upsample2x_nearest(buf_x, buf_sr_x + 3 * 64 * 64, 3, 32, 32);
+        for (int i = 0; i < 3 * 64 * 64; i++) {
+            int16_t g = rand_gauss_q88();
+            buf_sr_x[i] = q11 ? (int16_t)(g << 3) : g;
+        }
+        for (uint32_t s = 0; s < g_model.sr_ddim_steps; s++) {
+            conv3x3_int8(buf_sr_x, buf_a, 64, 64, &g_model.sr_diff[0], (int)s, 0, 0, r6);
+            conv3x3_int8(buf_a,    buf_b, 64, 64, &g_model.sr_diff[1], (int)s, 0, 1, r6);
+            conv3x3_int8(buf_b,    buf_a, 64, 64, &g_model.sr_diff[2], (int)s, 0, 1, r6);
+            conv3x3_int8(buf_a,    buf_b, 64, 64, &g_model.sr_diff[3], (int)s, 0, 1, r6);
+            conv3x3_int8(buf_b,    buf_a, 64, 64, &g_model.sr_diff[4], (int)s, 0, 0, r6);
+            const DDIMStep *st = &g_model.sr_sched[s];
+            int is_last = (s == g_model.sr_ddim_steps - 1);
+            for (int i = 0; i < 3 * 64 * 64; i++) {
+                int32_t xv = (int32_t)buf_sr_x[i], ev = (int32_t)buf_a[i];
+                int32_t num = xv - (int32_t)(((int64_t)st->sqrt_om_a_t * ev) >> 16);
+                int32_t x0  = (int32_t)(((int64_t)num * st->inv_sqrt_a_t) >> 16);
+                if (x0 < -q_one) x0 = -q_one; else if (x0 > q_one) x0 = q_one;
+                if (is_last) buf_sr_x[i] = (int16_t)x0;
+                else {
+                    int32_t xn = (int32_t)(((int64_t)st->sqrt_a_next * x0 + (int64_t)st->sqrt_om_a_next * ev) >> 16);
+                    if (xn < -32768) xn = -32768; else if (xn > 32767) xn = 32767;
+                    buf_sr_x[i] = (int16_t)xn;
+                }
+            }
+        }
+        for (int i = 0; i < 3 * 64 * 64; i++) buf_sr_in[i] = q11 ? (buf_sr_x[i] >> 3) : buf_sr_x[i];
+        return buf_sr_in;
+    }
     if (!(g_model.flags & 4u)) {
         if (q11) { for (int i = 0; i < 3 * 32 * 32; i++) buf_x0[i] = buf_x[i] >> 3; return buf_x0; }
         return buf_x;
