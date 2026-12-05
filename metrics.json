@@ -69,6 +69,23 @@
       "persian_sim": 66.65,
       "c_int8_fid": 503.93,
       "c_int8_sim": 63.17
+    },
+    {
+      "id": "v5",
+      "title": "Fixed Low-t Denoising + Long 2-Stage + BN Recal",
+      "date": "2026-12-04",
+      "params": 841475,
+      "bin_kb": 816.6,
+      "ram_kb": 1201,
+      "epochs": 1900,
+      "final_loss": 0.058,
+      "notes": "Drop-in compatible 4-level U-Net (816.6 KB PERSIAN.BIN, ~1.2 MB RAM). Fixed Min-SNR low-t gradient starvation (clamped floor=0.35 in Stage 1 [700ep XML cats], pure unweighted MSE in Stage 2 [1200ep Persian fine-tune]) + EMA BatchNorm stat recalibration. Eliminated high-frequency pixel grain for silky-smooth fur and sharper Persian eyes/ears.",
+      "pytorch_img": "out/v5_pytorch.png",
+      "c_int8_img": "out/v5_c_int8.png",
+      "persian_fid": 321.7,
+      "persian_sim": 79.01,
+      "c_int8_fid": 427.4,
+      "c_int8_sim": 72.33
     }
   ]
 }
