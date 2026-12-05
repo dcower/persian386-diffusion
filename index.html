@@ -291,6 +291,48 @@
       color: var(--muted);
       font-size: 0.8rem;
     }
+    .dos-caption {
+      margin: 0.5rem 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .dos-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+      gap: 0.4rem;
+      margin-top: 0.65rem;
+    }
+    .dos-thumb {
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #000;
+      padding: 0;
+      position: relative;
+    }
+    .dos-thumb.active {
+      border-color: var(--green);
+    }
+    .dos-thumb img {
+      width: 100%;
+      height: auto;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .dos-thumb span {
+      position: absolute;
+      bottom: 1px;
+      right: 3px;
+      font-size: 0.62rem;
+      color: #fff;
+      text-shadow: 0 1px 2px #000;
+      font-family: inherit;
+    }
     pre {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -391,13 +433,15 @@
 
       <div class="panel-box dos-slot">
         <h2>
-          <span>Real 386 / MS-DOS Verification</span>
-          <span style="font-size:0.75rem;color:var(--muted);font-weight:400;">DOSBox 8MB RAM</span>
+          <span>MS-DOS VGA Mode 13h Color Gallery</span>
+          <span style="font-size:0.72rem;color:var(--green);border:1px solid var(--green);padding:0.1rem 0.4rem;border-radius:3px;font-weight:400;">320&times;200 &bull; 6&times;6&times;6 DAC &bull; 8MB 386</span>
         </h2>
         <img id="dos-img" src="out/dosbox_vga.png" alt="PERSIAN.EXE running in MS-DOS VGA Mode 13h" style="display:none;" onload="this.style.display='block';document.getElementById('dos-wait').style.display='none';" />
         <div class="dos-placeholder" id="dos-wait">
           Waiting for <code>out/dosbox_vga.png</code> from DOSBox 386 + CWSDPMI verification&hellip;
         </div>
+        <div class="dos-caption" id="dos-caption"></div>
+        <div class="dos-strip" id="dos-strip"></div>
       </div>
     </section>
 
@@ -620,7 +664,44 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         }
       }
 
+      async function loadDosGallery() {
+        try {
+          const res = await fetch('out/dos_vga_manifest.json?t=' + Date.now());
+          if (!res.ok) return;
+          const data = await res.json();
+          const items = Array.isArray(data) ? data : (data.samples || data.items || []);
+          if (!items.length) return;
+          const dosImg = document.getElementById('dos-img');
+          const dosCap = document.getElementById('dos-caption');
+          const dosStrip = document.getElementById('dos-strip');
+          let sel = 0;
+
+          function showDos(idx) {
+            sel = idx;
+            const item = items[idx];
+            const src = item.file || item.path || `out/dos_vga_seed${item.seed}.png`;
+            dosImg.src = src;
+            dosImg.style.display = 'block';
+            document.getElementById('dos-wait').style.display = 'none';
+            const lbl = item.label || `Seed ${item.seed}`;
+            const note = item.palette_note || '';
+            dosCap.innerHTML = `<span><strong>Seed ${esc(item.seed)}</strong>: ${esc(lbl)}</span><span>${esc(note)}</span>`;
+            dosStrip.querySelectorAll('.dos-thumb').forEach((b, i) => b.classList.toggle('active', i === idx));
+          }
+
+          dosStrip.innerHTML = items.map((item, i) => {
+            const src = item.file || item.path || `out/dos_vga_seed${item.seed}.png`;
+            return `<button class="dos-thumb${i === 0 ? ' active' : ''}" data-idx="${i}" title="Seed ${esc(item.seed)}: ${esc(item.label || '')}"><img src="${esc(src)}" alt="Seed ${esc(item.seed)}" /><span>#${esc(item.seed)}</span></button>`;
+          }).join('');
+          dosStrip.querySelectorAll('.dos-thumb').forEach(b => {
+            b.addEventListener('click', () => showDos(Number(b.dataset.idx)));
+          });
+          showDos(0);
+        } catch (err) {}
+      }
+
       loadMetrics();
+      loadDosGallery();
       setInterval(loadMetrics, 30000);
     })();
   </script>
