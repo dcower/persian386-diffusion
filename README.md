@@ -45,7 +45,8 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v16** | **8MB + Q4.11 Activations (`flags=15`, 50 steps)** | 5,445.9 KB | ~6,748 KB | — | 77.5% / 328.5 | `pt 82.3% / 266.3` |
 | **v17** | **8MB + 8×8 & 4×4 Attn + QAT (`flags=31`)** | 5,505.2 KB | ~6,839 KB | — | 80.4% / 287.9 | `pt 81.5% / 279.3`; PRNG+attn fixed |
 | **v18** | Cascaded 64×64 Cond Diffusion (`flags=59`) | 5,459.9 KB | ~6,794 KB | 0.0304 | 69.3% / 451.0 | 50+10 DDIM steps |
-| **v19** | **ESRGAN386-64 (`flags=91`, PixelShuffle 2×)** | 5,659.7 KB | ~6,760 KB | — | **84.5% / 229.8** | Best 64×64 C-INT8 Sim & FID (`pt 85.7% / 218.0`); 2.5× sharper |
+| **v19** | **ESRGAN386-64 (`flags=91`, PixelShuffle 2×)** | 5,659.7 KB | ~6,760 KB | — | 84.5% / 229.8 | Best 64×64 legacy Sim/FID (`pt 85.7% / 218.0`); 2.5× sharper |
+| **v20** | **Native 64×64 RF ADM-U-Net (`v3`, 9.34M `NF4-blk36`)** | 5,656.7 KB | ~6,649 KB | — | **86.6% / 145.5** *(64-samp)* | **89.6% ViT P(Persian)** (beats FP32 `86.1%`); 25-step Heun |
 
 ## Results
 
