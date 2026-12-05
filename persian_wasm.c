@@ -14,6 +14,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "persian_v3.h"
 
 #define MAX_STEPS  64
 #define MAX_LAYERS 15
@@ -69,14 +70,17 @@ typedef struct {
     uint32_t  sr_ddim_steps;
     DDIMStep  sr_sched[MAX_STEPS];
     ConvLayer sr_diff[5];
+    ConvLayer esr[9];
 } Model;
 
-static Model g_model;
+static Model   g_model;
+static ModelV3 g_v3;
+static WorkV3  g_v3_wk;
 
 /* 8 MB static buffer for PERSIAN.BIN (zero-copy in wasm32 linear memory) */
 static uint8_t g_bin_buf[8 * 1024 * 1024];
 
-/* Static activation buffers (~1.38 MB, supports up to 64->128->224->352 + 64ch 64x64 SR) */
+/* Static activation buffers (reused by both v1/v2 and v3) */
 static int16_t buf_x[3 * 32 * 32];
 static int16_t buf_x0[3 * 32 * 32];
 static int16_t buf_eps[3 * 32 * 32];
@@ -86,8 +90,10 @@ static int16_t buf_sr_x[6 * 64 * 64];
 static int16_t buf_s1[64 * 32 * 32];
 static int16_t buf_s2[128 * 16 * 16];
 static int16_t buf_s3[224 * 8 * 8];
-static int16_t buf_a[64 * 64 * 64];
-static int16_t buf_b[64 * 64 * 64];
+static int16_t g_pool[2 * 64 * 64 * 64]; /* 1 MB contiguous: buf_a (512K) + buf_b (512K) */
+#define buf_a g_pool
+#define buf_b (g_pool + 64 * 64 * 64)
+static int16_t v3_rf_mem[5 * 12 * 32 * 32 + 6144]; /* 132 KB for v3 RF state + NF4 w_tmp */
 
 /* Pure-Integer Gaussian PRNG (xorshift32 + Irwin-Hall n=12) */
 static uint32_t rng_state = 0x12345678u;
@@ -130,7 +136,26 @@ int32_t wasm_init_model(uint32_t len) {
     }
     p += 8;
 
-    g_model.version    = read_u32(p); p += 4;
+    g_model.version = read_u32(p); p += 4;
+    if (g_model.version == 3) {
+        int rc = v3_init_model(g_bin_buf, len, &g_v3);
+        if (rc != 0) return rc;
+        g_model.ddim_steps   = g_v3.rf_steps;
+        g_model.num_layers   = 15;
+        g_model.cfg_scale_q8 = g_v3.cfg_scale_q8;
+        g_model.flags        = g_v3.flags_v3;
+        g_v3_wk.pool  = g_pool;
+        g_v3_wk.s1    = buf_s1;
+        g_v3_wk.s2    = buf_s2;
+        g_v3_wk.s3    = buf_s3;
+        g_v3_wk.x     = v3_rf_mem;
+        g_v3_wk.v1    = v3_rf_mem + 12288;
+        g_v3_wk.v2    = v3_rf_mem + 24576;
+        g_v3_wk.v_u   = v3_rf_mem + 36864;
+        g_v3_wk.x_tmp = v3_rf_mem + 49152;
+        g_v3_wk.w_tmp = v3_rf_mem + 61440;
+        return 0;
+    }
     g_model.ddim_steps = read_u32(p); p += 4;
     g_model.num_layers = read_u32(p); p += 4;
 
@@ -261,6 +286,25 @@ int32_t wasm_init_model(uint32_t len) {
         }
     }
 
+    if (g_model.flags & 64u) {
+        for (int i = 0; i < 9; i++) {
+            if (p + 16 > end) return -21;
+            ConvLayer *l = &g_model.esr[i];
+            l->in_c      = read_u32(p); p += 4;
+            l->out_c     = read_u32(p); p += 4;
+            l->has_time  = read_u32(p); p += 4;
+            l->has_relu6 = read_u32(p); p += 4;
+            size_t s_bytes = (size_t)l->out_c * 4;
+            size_t w_bytes = (size_t)l->out_c * l->in_c * 9;
+            size_t b_bytes = (size_t)l->out_c * 4;
+            if (p + s_bytes + w_bytes + b_bytes > end) return -22;
+            l->scale_q16 = (const int32_t *)p; p += s_bytes;
+            l->weights   = (const int8_t *)p;  p += w_bytes;
+            l->bias      = (const int32_t *)p; p += b_bytes;
+            l->time_bias = NULL;
+        }
+    }
+
     return 0;
 }
 
@@ -268,7 +312,13 @@ EXPORT("wasm_get_ddim_steps") uint32_t wasm_get_ddim_steps(void) { return g_mode
 EXPORT("wasm_get_flags")      uint32_t wasm_get_flags(void)      { return g_model.flags; }
 EXPORT("wasm_get_num_layers") uint32_t wasm_get_num_layers(void) { return g_model.num_layers; }
 EXPORT("wasm_get_cfg_q8")     uint32_t wasm_get_cfg_q8(void)     { return g_model.cfg_scale_q8; }
-EXPORT("wasm_get_out_size")   uint32_t wasm_get_out_size(void)   { return (g_model.flags & (4u | 32u)) ? 64u : 32u; }
+EXPORT("wasm_get_out_size")   uint32_t wasm_get_out_size(void) {
+    if (g_model.version == 3) {
+        if (g_v3.flags_v3 & 1u) return 128u;
+        return (g_v3.in_ch == 12) ? 64u : 32u;
+    }
+    return (g_model.flags & (4u | 32u | 64u)) ? 64u : 32u;
+}
 
 /* Fast unrolled 3x3 INT8 convolution (interior pixels have zero bounds checks) */
 static void conv3x3_int8(
@@ -328,7 +378,10 @@ static void conv3x3_int8(
                     }
                 }
                 int32_t val = (int32_t)(((int64_t)acc * (int64_t)scale) >> 16) + bias;
-                if (res_oc) val += (int32_t)res_oc[y * W + x];
+                if (res_oc) {
+                    if (add_res == 2) val = (val >> 2) + (int32_t)res_oc[y * W + x];
+                    else val += (int32_t)res_oc[y * W + x];
+                }
                 if (l->has_relu6) {
                     if (val < 0) val = 0;
                     else if (val > relu6_max) val = relu6_max;
@@ -553,6 +606,21 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
 EXPORT("wasm_start")
 int16_t *wasm_start(uint32_t seed) {
     rng_state = seed ? seed : 1u;
+    if (g_model.version == 3) {
+        int n = (int)g_v3.in_ch * 32 * 32;
+        for (int i = 0; i < n; i++) g_v3_wk.x[i] = (int16_t)(rand_gauss_q88() << 3);
+        if (g_v3.in_ch == 12) {
+            for (int c = 0; c < 3; c++)
+                for (int i = 0; i < 1024; i++)
+                    buf_x0[c * 1024 + i] = (int16_t)(((int32_t)g_v3_wk.x[(c * 4 + 0) * 1024 + i]
+                                                    + (int32_t)g_v3_wk.x[(c * 4 + 1) * 1024 + i]
+                                                    + (int32_t)g_v3_wk.x[(c * 4 + 2) * 1024 + i]
+                                                    + (int32_t)g_v3_wk.x[(c * 4 + 3) * 1024 + i]) >> 5);
+        } else {
+            for (int i = 0; i < 3072; i++) buf_x0[i] = g_v3_wk.x[i] >> 3;
+        }
+        return buf_x0;
+    }
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     for (int i = 0; i < 3 * 32 * 32; i++) {
         int16_t g = rand_gauss_q88();
@@ -564,6 +632,21 @@ int16_t *wasm_start(uint32_t seed) {
 
 EXPORT("wasm_step")
 int16_t *wasm_step(uint32_t s) {
+    if (g_model.version == 3) {
+        v3_rf_step(&g_v3, &g_v3_wk, s);
+        if (g_v3.in_ch == 12) {
+            /* Return 32x32 Q8.8 preview for progressive CRT without changing persian_worker.js */
+            for (int c = 0; c < 3; c++)
+                for (int i = 0; i < 1024; i++)
+                    buf_x0[c * 1024 + i] = (int16_t)(((int32_t)g_v3_wk.x_tmp[(c * 4 + 0) * 1024 + i]
+                                                    + (int32_t)g_v3_wk.x_tmp[(c * 4 + 1) * 1024 + i]
+                                                    + (int32_t)g_v3_wk.x_tmp[(c * 4 + 2) * 1024 + i]
+                                                    + (int32_t)g_v3_wk.x_tmp[(c * 4 + 3) * 1024 + i]) >> 5);
+        } else {
+            for (int i = 0; i < 3072; i++) buf_x0[i] = g_v3_wk.x_tmp[i] >> 3;
+        }
+        return buf_x0;
+    }
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     int q_one = q11 ? 2048 : Q8_ONE;
     if (g_model.cfg_scale_q8 > 256) {
@@ -604,11 +687,80 @@ int16_t *wasm_step(uint32_t s) {
     return buf_x0;
 }
 
+static void upsample2x_bilinear(const int16_t *in, int16_t *out, int C, int H, int W) {
+    int H2 = H << 1, W2 = W << 1;
+    int hw = H * W, hw2 = H2 * W2;
+    for (int c = 0; c < C; c++) {
+        const int16_t *src = in + c * hw;
+        int16_t *dst = out + c * hw2;
+        for (int oy = 0; oy < H2; oy++) {
+            int y0 = oy >> 1;
+            int y1 = (oy & 1) ? (y0 + 1) : (y0 - 1);
+            if (y1 < 0) y1 = 0; else if (y1 >= H) y1 = H - 1;
+            const int16_t *r0 = src + y0 * W, *r1 = src + y1 * W;
+            int16_t *drow = dst + oy * W2;
+            for (int ox = 0; ox < W2; ox++) {
+                int x0 = ox >> 1;
+                int x1 = (ox & 1) ? (x0 + 1) : (x0 - 1);
+                if (x1 < 0) x1 = 0; else if (x1 >= W) x1 = W - 1;
+                int32_t v = 9 * (int32_t)r0[x0] + 3 * (int32_t)r0[x1]
+                          + 3 * (int32_t)r1[x0] +     (int32_t)r1[x1] + 8;
+                drow[ox] = (int16_t)(v >> 4);
+            }
+        }
+    }
+}
+
+static void pixel_shuffle_2x(const int16_t *in, int16_t *out, int out_c, int H, int W) {
+    int H2 = H << 1, W2 = W << 1;
+    int hw = H * W, hw2 = H2 * W2;
+    for (int oc = 0; oc < out_c; oc++) {
+        int16_t *dst = out + oc * hw2;
+        for (int dy = 0; dy < 2; dy++) {
+            for (int dx = 0; dx < 2; dx++) {
+                const int16_t *src = in + (oc * 4 + dy * 2 + dx) * hw;
+                for (int y = 0; y < H; y++) {
+                    int16_t *drow = dst + (y * 2 + dy) * W2 + dx;
+                    const int16_t *srow = src + y * W;
+                    for (int x = 0; x < W; x++) drow[x * 2] = srow[x];
+                }
+            }
+        }
+    }
+}
+
 EXPORT("wasm_finish_sr")
 int16_t *wasm_finish_sr(void) {
+    if (g_model.version == 3) {
+        int16_t *out_rgb = g_pool + 262144; /* 128 KB safe non-overlapping output buffer */
+        int sz = v3_decode_output(&g_v3, &g_v3_wk, g_v3_wk.x, out_rgb);
+        int n = 3 * sz * sz;
+        for (int i = 0; i < n; i++) out_rgb[i] = out_rgb[i] >> 3; /* Q4.11 -> Q8.8 for JS */
+        return out_rgb;
+    }
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     int q_one = q11 ? 2048 : Q8_ONE;
     int r6 = q11 ? (6 * 2048) : RELU6_MAX;
+    if (g_model.flags & 64u) {
+        upsample2x_bilinear(buf_x, buf_sr_in, 3, 32, 32);
+        conv3x3_int8(buf_x, buf_a, 32, 32, &g_model.esr[0], 0, 0, 0, r6);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &g_model.esr[1], 0, 0, 2, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &g_model.esr[2], 0, 0, 2, r6);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &g_model.esr[3], 0, 0, 2, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &g_model.esr[4], 0, 0, 2, r6);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &g_model.esr[5], 0, 0, 2, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &g_model.esr[6], 0, 0, 0, r6);
+        pixel_shuffle_2x(buf_a, buf_b, 32, 32, 32);
+        conv3x3_int8(buf_b, buf_a, 64, 64, &g_model.esr[7], 0, 0, 0, r6);
+        conv3x3_int8(buf_a, buf_b, 64, 64, &g_model.esr[8], 0, 0, 0, r6);
+        for (int i = 0; i < 3 * 64 * 64; i++) {
+            int32_t v = (int32_t)buf_sr_in[i] + (int32_t)buf_b[i];
+            if (v < -q_one) v = -q_one;
+            else if (v > q_one) v = q_one;
+            buf_sr_in[i] = (int16_t)(q11 ? (v >> 3) : v);
+        }
+        return buf_sr_in;
+    }
     if (g_model.flags & 32u) {
         upsample2x_nearest(buf_x, buf_sr_x + 3 * 64 * 64, 3, 32, 32);
         for (int i = 0; i < 3 * 64 * 64; i++) {

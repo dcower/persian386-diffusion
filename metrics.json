@@ -17,7 +17,15 @@
       "persian_fid": 468.89,
       "persian_sim": 68.86,
       "c_int8_fid": 535.1,
-      "c_int8_sim": 62.62
+      "c_int8_sim": 62.62,
+      "pt_lap_var": 0.03622,
+      "pt_2x2_ratio": 0.995,
+      "pt_contrast_std": 0.2051,
+      "pt_vit_persian": 3.96,
+      "c_int8_lap_var": 0.0394,
+      "c_int8_2x2_ratio": 0.991,
+      "c_int8_contrast_std": 0.1938,
+      "c_int8_vit_persian": 3.06
     },
     {
       "id": "v2",
@@ -34,7 +42,15 @@
       "persian_fid": 392.84,
       "persian_sim": 73.26,
       "c_int8_fid": 449.17,
-      "c_int8_sim": 68.81
+      "c_int8_sim": 68.81,
+      "pt_lap_var": 0.01579,
+      "pt_2x2_ratio": 1.003,
+      "pt_contrast_std": 0.2086,
+      "pt_vit_persian": 35.24,
+      "c_int8_lap_var": 0.01717,
+      "c_int8_2x2_ratio": 0.974,
+      "c_int8_contrast_std": 0.1858,
+      "c_int8_vit_persian": 5.8
     },
     {
       "id": "v3",
@@ -51,7 +67,15 @@
       "persian_fid": 485.32,
       "persian_sim": 64.2,
       "c_int8_fid": 555.51,
-      "c_int8_sim": 56.87
+      "c_int8_sim": 56.87,
+      "pt_lap_var": 0.02398,
+      "pt_2x2_ratio": 1.008,
+      "pt_contrast_std": 0.2253,
+      "pt_vit_persian": 12.91,
+      "c_int8_lap_var": 0.02274,
+      "c_int8_2x2_ratio": 1.002,
+      "c_int8_contrast_std": 0.2026,
+      "c_int8_vit_persian": 6.75
     },
     {
       "id": "v4",
@@ -68,7 +92,15 @@
       "persian_fid": 454.03,
       "persian_sim": 66.65,
       "c_int8_fid": 503.93,
-      "c_int8_sim": 63.17
+      "c_int8_sim": 63.17,
+      "pt_lap_var": 0.02097,
+      "pt_2x2_ratio": 1.011,
+      "pt_contrast_std": 0.2255,
+      "pt_vit_persian": 23.03,
+      "c_int8_lap_var": 0.01904,
+      "c_int8_2x2_ratio": 0.997,
+      "c_int8_contrast_std": 0.2044,
+      "c_int8_vit_persian": 5.04
     },
     {
       "id": "v5",
@@ -85,7 +117,15 @@
       "persian_fid": 321.7,
       "persian_sim": 79.01,
       "c_int8_fid": 427.4,
-      "c_int8_sim": 72.33
+      "c_int8_sim": 72.33,
+      "pt_lap_var": 0.02269,
+      "pt_2x2_ratio": 1.023,
+      "pt_contrast_std": 0.2251,
+      "pt_vit_persian": 45.58,
+      "c_int8_lap_var": 0.03507,
+      "c_int8_2x2_ratio": 1.002,
+      "c_int8_contrast_std": 0.1909,
+      "c_int8_vit_persian": 19.62
     },
     {
       "id": "v6",
@@ -102,7 +142,15 @@
       "persian_fid": 259.38,
       "persian_sim": 82.3,
       "c_int8_fid": 257.91,
-      "c_int8_sim": 80.7
+      "c_int8_sim": 80.7,
+      "pt_lap_var": 0.01672,
+      "pt_2x2_ratio": 1.013,
+      "pt_contrast_std": 0.2289,
+      "pt_vit_persian": 53.67,
+      "c_int8_lap_var": 0.01835,
+      "c_int8_2x2_ratio": 1.017,
+      "c_int8_contrast_std": 0.1921,
+      "c_int8_vit_persian": 51.67
     },
     {
       "id": "v7",
@@ -119,7 +167,15 @@
       "persian_fid": 242.86,
       "persian_sim": 83.03,
       "c_int8_fid": 261.14,
-      "c_int8_sim": 83.23
+      "c_int8_sim": 83.23,
+      "pt_lap_var": 0.02084,
+      "pt_2x2_ratio": 1.028,
+      "pt_contrast_std": 0.2443,
+      "pt_vit_persian": 49.78,
+      "c_int8_lap_var": 0.024,
+      "c_int8_2x2_ratio": 0.998,
+      "c_int8_contrast_std": 0.2112,
+      "c_int8_vit_persian": 52.51
     },
     {
       "id": "v8",
@@ -136,7 +192,15 @@
       "persian_fid": 218.51,
       "persian_sim": 86.78,
       "c_int8_fid": 270.39,
-      "c_int8_sim": 82.33
+      "c_int8_sim": 82.33,
+      "pt_lap_var": 0.0241,
+      "pt_2x2_ratio": 1.021,
+      "pt_contrast_std": 0.2124,
+      "pt_vit_persian": 49.29,
+      "c_int8_lap_var": 0.0238,
+      "c_int8_2x2_ratio": 1.011,
+      "c_int8_contrast_std": 0.1949,
+      "c_int8_vit_persian": 45.57
     },
     {
       "id": "v9",
@@ -153,7 +217,15 @@
       "persian_fid": 237.94,
       "persian_sim": 84.69,
       "c_int8_fid": 279.05,
-      "c_int8_sim": 82.59
+      "c_int8_sim": 82.59,
+      "pt_lap_var": 0.02102,
+      "pt_2x2_ratio": 1.008,
+      "pt_contrast_std": 0.2035,
+      "pt_vit_persian": 41.15,
+      "c_int8_lap_var": 0.02791,
+      "c_int8_2x2_ratio": 1.003,
+      "c_int8_contrast_std": 0.1896,
+      "c_int8_vit_persian": 63.66
     },
     {
       "id": "v10",
@@ -170,7 +242,15 @@
       "persian_fid": 222.54,
       "persian_sim": 87.54,
       "c_int8_fid": 259.51,
-      "c_int8_sim": 83.93
+      "c_int8_sim": 83.93,
+      "pt_lap_var": 0.02302,
+      "pt_2x2_ratio": 1.007,
+      "pt_contrast_std": 0.1928,
+      "pt_vit_persian": 51.1,
+      "c_int8_lap_var": 0.02515,
+      "c_int8_2x2_ratio": 1.004,
+      "c_int8_contrast_std": 0.1646,
+      "c_int8_vit_persian": 33.57
     },
     {
       "id": "v11",
@@ -187,7 +267,15 @@
       "persian_fid": 224.21,
       "persian_sim": 85.97,
       "c_int8_fid": 267.19,
-      "c_int8_sim": 81.64
+      "c_int8_sim": 81.64,
+      "pt_lap_var": 0.02123,
+      "pt_2x2_ratio": 1.015,
+      "pt_contrast_std": 0.2034,
+      "pt_vit_persian": 40.01,
+      "c_int8_lap_var": 0.01584,
+      "c_int8_2x2_ratio": 1.007,
+      "c_int8_contrast_std": 0.1604,
+      "c_int8_vit_persian": 41.88
     },
     {
       "id": "v12",
@@ -205,7 +293,19 @@
       "persian_fid": 290.98,
       "persian_sim": 81.88,
       "c_int8_fid": 393.97,
-      "c_int8_sim": 74.45
+      "c_int8_sim": 74.45,
+      "pt_lap_var": 0.006,
+      "pt_2x2_ratio": 1.21,
+      "pt_contrast_std": 0.1962,
+      "pt_vit_persian": 49.15,
+      "pt_aligned_fid": 292.99,
+      "pt_aligned_sim": 82.49,
+      "c_int8_lap_var": 0.00635,
+      "c_int8_2x2_ratio": 1.258,
+      "c_int8_contrast_std": 0.1685,
+      "c_int8_vit_persian": 40.78,
+      "c_int8_aligned_fid": 386.22,
+      "c_int8_aligned_sim": 75.82
     },
     {
       "id": "v13",
@@ -223,7 +323,19 @@
       "persian_fid": 307.18,
       "persian_sim": 80.7,
       "c_int8_fid": 410.3,
-      "c_int8_sim": 73.21
+      "c_int8_sim": 73.21,
+      "pt_lap_var": 0.00478,
+      "pt_2x2_ratio": 1.215,
+      "pt_contrast_std": 0.1952,
+      "pt_vit_persian": 50.32,
+      "pt_aligned_fid": 305.99,
+      "pt_aligned_sim": 81.53,
+      "c_int8_lap_var": 0.00501,
+      "c_int8_2x2_ratio": 1.175,
+      "c_int8_contrast_std": 0.1677,
+      "c_int8_vit_persian": 35.9,
+      "c_int8_aligned_fid": 402.73,
+      "c_int8_aligned_sim": 74.54
     },
     {
       "id": "v14",
@@ -241,7 +353,19 @@
       "persian_fid": 322.5,
       "persian_sim": 80.15,
       "c_int8_fid": 426.56,
-      "c_int8_sim": 73.16
+      "c_int8_sim": 73.16,
+      "pt_lap_var": 0.0099,
+      "pt_2x2_ratio": 1.289,
+      "pt_contrast_std": 0.1996,
+      "pt_vit_persian": 56.15,
+      "pt_aligned_fid": 319.11,
+      "pt_aligned_sim": 81.14,
+      "c_int8_lap_var": 0.01111,
+      "c_int8_2x2_ratio": 1.331,
+      "c_int8_contrast_std": 0.1729,
+      "c_int8_vit_persian": 39.97,
+      "c_int8_aligned_fid": 408.85,
+      "c_int8_aligned_sim": 75.08
     },
     {
       "id": "v15",
@@ -259,7 +383,19 @@
       "persian_fid": 264.93,
       "persian_sim": 82.17,
       "c_int8_fid": 332.71,
-      "c_int8_sim": 77.55
+      "c_int8_sim": 77.55,
+      "pt_lap_var": 0.00611,
+      "pt_2x2_ratio": 1.248,
+      "pt_contrast_std": 0.2004,
+      "pt_vit_persian": 42.38,
+      "pt_aligned_fid": 272.31,
+      "pt_aligned_sim": 82.53,
+      "c_int8_lap_var": 0.00546,
+      "c_int8_2x2_ratio": 1.274,
+      "c_int8_contrast_std": 0.1727,
+      "c_int8_vit_persian": 46.78,
+      "c_int8_aligned_fid": 333.19,
+      "c_int8_aligned_sim": 78.37
     },
     {
       "id": "v16",
@@ -277,7 +413,19 @@
       "persian_fid": 266.34,
       "persian_sim": 82.3,
       "c_int8_fid": 328.52,
-      "c_int8_sim": 77.47
+      "c_int8_sim": 77.47,
+      "pt_lap_var": 0.00634,
+      "pt_2x2_ratio": 1.254,
+      "pt_contrast_std": 0.2011,
+      "pt_vit_persian": 44.64,
+      "pt_aligned_fid": 274.07,
+      "pt_aligned_sim": 82.62,
+      "c_int8_lap_var": 0.0056,
+      "c_int8_2x2_ratio": 1.267,
+      "c_int8_contrast_std": 0.171,
+      "c_int8_vit_persian": 44.71,
+      "c_int8_aligned_fid": 330.34,
+      "c_int8_aligned_sim": 78.34
     },
     {
       "id": "v17",
@@ -295,7 +443,19 @@
       "persian_fid": 279.25,
       "persian_sim": 81.45,
       "c_int8_fid": 287.88,
-      "c_int8_sim": 80.43
+      "c_int8_sim": 80.43,
+      "pt_lap_var": 0.00591,
+      "pt_2x2_ratio": 1.24,
+      "pt_contrast_std": 0.2009,
+      "pt_vit_persian": 45.76,
+      "pt_aligned_fid": 282.18,
+      "pt_aligned_sim": 82.11,
+      "c_int8_lap_var": 0.00524,
+      "c_int8_2x2_ratio": 1.202,
+      "c_int8_contrast_std": 0.1671,
+      "c_int8_vit_persian": 46.34,
+      "c_int8_aligned_fid": 294.09,
+      "c_int8_aligned_sim": 80.98
     },
     {
       "id": "v18",
@@ -313,7 +473,49 @@
       "persian_fid": 427.4,
       "persian_sim": 71.21,
       "c_int8_fid": 451.02,
-      "c_int8_sim": 69.32
+      "c_int8_sim": 69.32,
+      "pt_lap_var": 0.01049,
+      "pt_2x2_ratio": 1.069,
+      "pt_contrast_std": 0.2,
+      "pt_vit_persian": 48.95,
+      "pt_aligned_fid": 411.79,
+      "pt_aligned_sim": 73.1,
+      "c_int8_lap_var": 0.00932,
+      "c_int8_2x2_ratio": 1.06,
+      "c_int8_contrast_std": 0.1631,
+      "c_int8_vit_persian": 54.35,
+      "c_int8_aligned_fid": 434.34,
+      "c_int8_aligned_sim": 71.44
+    },
+    {
+      "id": "v19",
+      "title": "BN-Free ESRGAN386-64 (PixelShuffle 2x + PatchGAN + VGG19, flags=91)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 5620518,
+      "bin_kb": 5659.7,
+      "ram_kb": 6994,
+      "epochs": 810,
+      "final_loss": 0.0567,
+      "notes": "Replaced L1+ResNet18 SRNet64 with BN-Free ESRGAN386-64 (flags=91, 5659.7 KB PERSIAN.BIN, ~6994 KB RAM): 5 scaled-residual blocks (>>2) at 32x32 + PixelShuffle 2x + 2 HR convs + pure-integer Bilinear 2x skip, trained with VGG19 perceptual + RaGAN PatchD + FFT HF + unpaired v17 domain adaptation + exact INT8/Q4.11 QAT. Sharpness lap_var=0.01474, 2x2_ratio=1.002.",
+      "pytorch_img": "out/v19_pytorch.png",
+      "c_int8_img": "out/v19_c_int8.png",
+      "persian_fid": 217.98,
+      "persian_sim": 85.69,
+      "pt_lap_var": 0.01497,
+      "pt_2x2_ratio": 1.0,
+      "pt_contrast_std": 0.2024,
+      "pt_vit_persian": 51.88,
+      "pt_aligned_fid": 237.2,
+      "pt_aligned_sim": 85.32,
+      "c_int8_fid": 229.8,
+      "c_int8_sim": 84.51,
+      "c_int8_lap_var": 0.01321,
+      "c_int8_2x2_ratio": 0.998,
+      "c_int8_contrast_std": 0.1685,
+      "c_int8_vit_persian": 53.79,
+      "c_int8_aligned_fid": 249.81,
+      "c_int8_aligned_sim": 84.15
     }
   ]
 }

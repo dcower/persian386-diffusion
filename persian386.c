@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include "persian_v3.h"
 
 #if defined(__DJGPP__)
   #include <dpmi.h>
@@ -69,7 +70,7 @@ typedef struct {
 typedef struct {
     uint32_t  ddim_steps;
     uint32_t  cfg_scale_q8; /* v2: >256 enables pure-integer CFG */
-    uint32_t  flags;        /* v2: bit0=res, bit1=4x4attn, bit2=sr64, bit3=Q4.11, bit4=8x8attn, bit5=sr64diff */
+    uint32_t  flags;        /* v2: bit0=res, bit1=4x4attn, bit2=sr64, bit3=Q4.11, bit4=8x8attn, bit5=sr64diff, bit6=esr64 */
     DDIMStep  sched[MAX_STEPS];
     ConvLayer layers[NUM_LAYERS];
     Conv1x1   attn[4];      /* q,k,v,o when flags & 2 */
@@ -78,19 +79,39 @@ typedef struct {
     uint32_t  sr_ddim_steps;
     DDIMStep  sr_sched[MAX_STEPS];
     ConvLayer sr_diff[5];   /* 5-layer cascaded 64x64 diffusion refiner when flags & 32 */
+    ConvLayer esr[9];       /* 9-layer BN-free ESRGAN386-64 when flags & 64 */
 } Model;
 
-/* Static activation buffers (~1.38 MB total, fits in 8MB RAM) */
-static int16_t buf_x[3 * 32 * 32];        /* Current noisy image (Q8.8/Q4.11) */
-static int16_t buf_eps[3 * 32 * 32];      /* Predicted noise / cond */
-static int16_t buf_eps_u[3 * 32 * 32];    /* Uncond noise for CFG */
-static int16_t buf_sr_in[3 * 64 * 64];    /* 64x64 super-res output: 24 KB */
-static int16_t buf_sr_x[6 * 64 * 64];     /* 64x64 cascaded diffusion [x64_t, cond64]: 48 KB */
-static int16_t buf_s1[64 * 32 * 32];      /* Skip 1: 128 KB */
-static int16_t buf_s2[128 * 16 * 16];     /* Skip 2: 64 KB */
-static int16_t buf_s3[224 * 8 * 8];       /* Skip 3: 28 KB */
-static int16_t buf_a[64 * 64 * 64];       /* Scratch A: 512 KB (fits 64ch 64x64 SR & 192ch 32x32) */
-static int16_t buf_b[64 * 64 * 64];       /* Scratch B: 512 KB */
+/* Dynamically allocated work buffers (reclaims ~1.45 MB static BSS for 8MB DOS headroom) */
+static int16_t buf_x[3 * 32 * 32];
+static int16_t buf_eps[3 * 32 * 32];
+static int16_t buf_eps_u[3 * 32 * 32];
+static int16_t *buf_sr_in = NULL;
+static int16_t *buf_sr_x  = NULL;
+static int16_t *buf_s1    = NULL;
+static int16_t *buf_s2    = NULL;
+static int16_t *buf_s3    = NULL;
+static int16_t *buf_a     = NULL;
+static int16_t *buf_b     = NULL;
+static int16_t *v2_pool   = NULL;
+
+static int alloc_v2_work(uint32_t flags) {
+    size_t ab_elems = (flags & 4u) ? (64u * 64u * 64u) : (192u * 32u * 32u); /* 512KB vs 384KB */
+    size_t total_elems = 3u * 64u * 64u + 6u * 64u * 64u
+                       + 64u * 32u * 32u + 128u * 16u * 16u + 224u * 8u * 8u
+                       + 2u * ab_elems;
+    v2_pool = (int16_t *)malloc(total_elems * sizeof(int16_t));
+    if (!v2_pool) return -1;
+    int16_t *p = v2_pool;
+    buf_sr_in = p; p += 3u * 64u * 64u;
+    buf_sr_x  = p; p += 6u * 64u * 64u;
+    buf_s1    = p; p += 64u * 32u * 32u;
+    buf_s2    = p; p += 128u * 16u * 16u;
+    buf_s3    = p; p += 224u * 8u * 8u;
+    buf_a     = p; p += ab_elems;
+    buf_b     = p;
+    return 0;
+}
 
 /* ============================================================
  * Pure-Integer Gaussian PRNG (xorshift32 + Irwin-Hall n=12)
@@ -294,6 +315,24 @@ static int load_model(const char *path, Model *m) {
             } else { l->time_bias = NULL; }
         }
     }
+    memset(m->esr, 0, sizeof(m->esr));
+    if (m->flags & 64u) {
+        for (i = 0; i < 9; i++) {
+            ConvLayer *l = &m->esr[i];
+            size_t w_cnt;
+            if (fread(&l->in_c, 4, 1, f) != 1 || fread(&l->out_c, 4, 1, f) != 1 ||
+                fread(&l->has_time, 4, 1, f) != 1 || fread(&l->has_relu6, 4, 1, f) != 1) { fclose(f); return -1; }
+            w_cnt = (size_t)l->out_c * l->in_c * 9;
+            l->scale_q16 = (int32_t *)malloc(l->out_c * sizeof(int32_t));
+            l->weights = (int8_t *)malloc(w_cnt);
+            l->bias = (int32_t *)malloc(l->out_c * sizeof(int32_t));
+            l->time_bias = NULL;
+            if (!l->scale_q16 || !l->weights || !l->bias ||
+                fread(l->scale_q16, 4, l->out_c, f) != l->out_c ||
+                fread(l->weights, 1, w_cnt, f) != w_cnt ||
+                fread(l->bias, 4, l->out_c, f) != l->out_c) { fclose(f); return -1; }
+        }
+    }
     fclose(f);
     return 0;
 }
@@ -312,6 +351,9 @@ static void free_model(Model *m) {
         free(m->sr[i].scale_q16); free(m->sr[i].weights); free(m->sr[i].bias);
         free(m->sr_diff[i].scale_q16); free(m->sr_diff[i].weights);
         free(m->sr_diff[i].bias); free(m->sr_diff[i].time_bias);
+    }
+    for (i = 0; i < 9; i++) {
+        free(m->esr[i].scale_q16); free(m->esr[i].weights); free(m->esr[i].bias);
     }
 }
 
@@ -363,10 +405,11 @@ static void conv3x3_int8(
                         }
                     }
                 }
-                /* Rescale to Q8.8 using 64-bit intermediate (once per pixel) */
+                /* Rescale using 64-bit intermediate (once per pixel) */
                 int32_t val = (int32_t)(((int64_t)acc * (int64_t)scale) >> 16) + bias;
                 if (res_oc) {
-                    val += (int32_t)res_oc[y * W + x];
+                    if (add_res == 2) val = (val >> 2) + (int32_t)res_oc[y * W + x];
+                    else val += (int32_t)res_oc[y * W + x];
                 }
                 if (l->has_relu6) {
                     if (val < 0) val = 0;
@@ -465,12 +508,13 @@ static void conv1x1_int8(const int16_t *in, int16_t *out, int N, const Conv1x1 *
     }
 }
 
-/* Pure-integer self-attention (N=16 for 4x4, N=64 for 8x8, C_attn up to 128) */
+/* Pure-integer self-attention (N=16 for 4x4, N=64 for 8x8, C_attn up to 128)
+ * Aliases scratch inside tmp_out + 16384 (<=64KB inside 384-512KB buf_a/b -> 0 static BSS!) */
 static void self_attn_int8(const Model *m, int16_t *x, int16_t *tmp_out, int C, int N, const Conv1x1 *attn) {
-    static int16_t q_buf[128 * 64];
-    static int16_t k_buf[128 * 64];
-    static int16_t v_buf[128 * 64];
-    static int16_t ctx_buf[128 * 64];
+    int16_t *q_buf   = tmp_out + 16384; /* 32 KB offset (past C*N <= 28 KB) */
+    int16_t *k_buf   = q_buf + 8192;
+    int16_t *v_buf   = k_buf + 8192;
+    int16_t *ctx_buf = v_buf + 8192;
     int i, j, d, c;
     int c_attn = (int)attn[0].out_c;
     int q11 = (m->flags & 8u) ? 1 : 0;
@@ -603,11 +647,79 @@ static void ddim_step_n(int16_t *x, const int16_t *eps, const DDIMStep *s, int i
     }
 }
 
+static void upsample2x_bilinear(const int16_t *in, int16_t *out, int C, int H, int W) {
+    int c, oy, ox;
+    int H2 = H << 1, W2 = W << 1;
+    int hw = H * W, hw2 = H2 * W2;
+    for (c = 0; c < C; c++) {
+        const int16_t *src = in + c * hw;
+        int16_t *dst = out + c * hw2;
+        for (oy = 0; oy < H2; oy++) {
+            int y0 = oy >> 1;
+            int y1 = (oy & 1) ? (y0 + 1) : (y0 - 1);
+            if (y1 < 0) y1 = 0;
+            else if (y1 >= H) y1 = H - 1;
+            const int16_t *r0 = src + y0 * W;
+            const int16_t *r1 = src + y1 * W;
+            int16_t *drow = dst + oy * W2;
+            for (ox = 0; ox < W2; ox++) {
+                int x0 = ox >> 1;
+                int x1 = (ox & 1) ? (x0 + 1) : (x0 - 1);
+                if (x1 < 0) x1 = 0;
+                else if (x1 >= W) x1 = W - 1;
+                int32_t v = 9 * (int32_t)r0[x0] + 3 * (int32_t)r0[x1]
+                          + 3 * (int32_t)r1[x0] +     (int32_t)r1[x1] + 8;
+                drow[ox] = (int16_t)(v >> 4);
+            }
+        }
+    }
+}
+
+static void pixel_shuffle_2x(const int16_t *in, int16_t *out, int out_c, int H, int W) {
+    int oc, dy, dx, y, x;
+    int H2 = H << 1, W2 = W << 1;
+    int hw = H * W, hw2 = H2 * W2;
+    for (oc = 0; oc < out_c; oc++) {
+        int16_t *dst = out + oc * hw2;
+        for (dy = 0; dy < 2; dy++) {
+            for (dx = 0; dx < 2; dx++) {
+                const int16_t *src = in + (oc * 4 + dy * 2 + dx) * hw;
+                for (y = 0; y < H; y++) {
+                    int16_t *drow = dst + (y * 2 + dy) * W2 + dx;
+                    const int16_t *srow = src + y * W;
+                    for (x = 0; x < W; x++) drow[x * 2] = srow[x];
+                }
+            }
+        }
+    }
+}
+
 static void sr_upscale_2x(const Model *m, const int16_t *x32, int16_t *out64) {
     int i;
     int q11 = (m->flags & 8u) ? 1 : 0;
     int q_one = q11 ? 2048 : Q8_ONE;
     int r6    = q11 ? (6 * 2048) : RELU6_MAX;
+    if (m->flags & 64u) {
+        /* BN-free ESRGAN386-64: 5x 64ch res @ 32x32 -> PixelShuffle 2x -> 2x HR convs @ 64x64 + bilinear skip */
+        upsample2x_bilinear(x32, out64, 3, 32, 32);
+        conv3x3_int8(x32,   buf_a, 32, 32, &m->esr[0], 0, 0, 0, r6);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &m->esr[1], 0, 0, 2, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &m->esr[2], 0, 0, 2, r6);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &m->esr[3], 0, 0, 2, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &m->esr[4], 0, 0, 2, r6);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &m->esr[5], 0, 0, 2, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &m->esr[6], 0, 0, 0, r6);
+        pixel_shuffle_2x(buf_a, buf_b, 32, 32, 32);
+        conv3x3_int8(buf_b, buf_a, 64, 64, &m->esr[7], 0, 0, 0, r6);
+        conv3x3_int8(buf_a, buf_b, 64, 64, &m->esr[8], 0, 0, 0, r6);
+        for (i = 0; i < 3 * 64 * 64; i++) {
+            int32_t v = (int32_t)out64[i] + (int32_t)buf_b[i];
+            if (v < -q_one) v = -q_one;
+            else if (v > q_one) v = q_one;
+            out64[i] = (int16_t)v;
+        }
+        return;
+    }
     if (m->flags & 32u) {
         uint32_t s;
         upsample2x_nearest(x32, buf_sr_x + 3 * 64 * 64, 3, 32, 32);
@@ -684,30 +796,39 @@ typedef struct {
     uint16_t idx;
 } VgaPix;
 
-static void vga_present(const int16_t *x_q88, int sz, int q_one) {
-    static VgaPix pix[64 * 64];
-    static VgaPix tmp[64 * 64];
-    static uint8_t mapped[64 * 64];
+/* Renders 32x32 (6x), 64x64 (3x), or 128x128 (native 1:1) with adaptive 256-color median-cut
+ * + 2x2 Bayer dither on 6-bit VGA DAC. Uses caller-provided scratch (>=220KB, 0 static BSS!). */
+static void vga_present(const int16_t *x_q, int sz, int q_one, void *scratch) {
+    static const int bayer2x2[2][2] = { { 0, 2 }, { 3, 1 } };
+    VgaPix  *pix    = (VgaPix *)scratch;
+    VgaPix  *tmp    = pix + 16384;
+    uint8_t *mapped = (uint8_t *)(tmp + 16384);
     int b_lo[256], b_hi[256];
     int n_buckets = 1;
     int plane = sz * sz;
-    int zoom = (sz == 64) ? 3 : 6; /* 192x192 centered on 320x200 */
-    int ox = (320 - 192) / 2;
-    int oy = (200 - 192) / 2;
+    int zoom = (sz == 128) ? 1 : ((sz == 64) ? 3 : 6);
+    int disp = sz * zoom;
+    int ox = (320 - disp) / 2;
+    int oy = (200 - disp) / 2;
     int i, y, x, dy, dx, level, b;
+    int denom = q_one << 1;
 
-    /* Extract pixels into 6-bit VGA DAC space (0..63) */
-    for (i = 0; i < plane; i++) {
-        int r = ((int)x_q88[0 * plane + i] + q_one) * 63 / (q_one << 1);
-        int g = ((int)x_q88[1 * plane + i] + q_one) * 63 / (q_one << 1);
-        int bl = ((int)x_q88[2 * plane + i] + q_one) * 63 / (q_one << 1);
-        if (r < 0) r = 0; else if (r > 63) r = 63;
-        if (g < 0) g = 0; else if (g > 63) g = 63;
-        if (bl < 0) bl = 0; else if (bl > 63) bl = 63;
-        pix[i].r = (uint8_t)r;
-        pix[i].g = (uint8_t)g;
-        pix[i].b = (uint8_t)bl;
-        pix[i].idx = (uint16_t)i;
+    /* Extract pixels into 6-bit VGA DAC space (0..63) with subtle 2x2 Bayer dither */
+    for (y = 0; y < sz; y++) {
+        for (x = 0; x < sz; x++) {
+            i = y * sz + x;
+            int d = (bayer2x2[y & 1][x & 1] * denom) >> 2;
+            int r  = (((int)x_q[0 * plane + i] + q_one) * 63 + d) / denom;
+            int g  = (((int)x_q[1 * plane + i] + q_one) * 63 + d) / denom;
+            int bl = (((int)x_q[2 * plane + i] + q_one) * 63 + d) / denom;
+            if (r < 0) r = 0; else if (r > 63) r = 63;
+            if (g < 0) g = 0; else if (g > 63) g = 63;
+            if (bl < 0) bl = 0; else if (bl > 63) bl = 63;
+            pix[i].r = (uint8_t)r;
+            pix[i].g = (uint8_t)g;
+            pix[i].b = (uint8_t)bl;
+            pix[i].idx = (uint16_t)i;
+        }
     }
 
     /* 8-level pure-integer median-cut -> 256 adaptive VGA DAC colors */
@@ -821,6 +942,8 @@ static int save_bmp(const char *path, const int16_t *x_q88, int sz, int q_one) {
     hdr[28] = 24; /* bpp */
     hdr[34] = (uint8_t)(data_size & 0xFF);
     hdr[35] = (uint8_t)((data_size >> 8) & 0xFF);
+    hdr[36] = (uint8_t)((data_size >> 16) & 0xFF);
+    hdr[37] = (uint8_t)((data_size >> 24) & 0xFF);
     fwrite(hdr, 1, 54, f);
 
     for (y = sz - 1; y >= 0; y--) {
@@ -839,18 +962,123 @@ static int save_bmp(const char *path, const int16_t *x_q88, int sz, int q_one) {
     return 0;
 }
 
+static int run_v3(const char *weights_path, const char *out_path, uint32_t seed) {
+    FILE *f = fopen(weights_path, "rb");
+    uint8_t *bin_buf;
+    long flen;
+    ModelV3 m;
+    WorkV3 wk;
+    int16_t *work_mem, *out_rgb;
+    uint32_t i, s;
+    int out_sz;
+
+    if (!f) { fprintf(stderr, "Error: cannot open %s\n", weights_path); return 1; }
+    fseek(f, 0, SEEK_END);
+    flen = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    bin_buf = (uint8_t *)malloc((size_t)flen);
+    if (!bin_buf || fread(bin_buf, 1, (size_t)flen, f) != (size_t)flen) {
+        fprintf(stderr, "Error: failed to read %s (%ld bytes)\n", weights_path, flen);
+        free(bin_buf); fclose(f); return 1;
+    }
+    fclose(f);
+
+    if (v3_init_model(bin_buf, (size_t)flen, &m) != 0) {
+        fprintf(stderr, "Error: invalid PERSIAN.BIN v3\n");
+        free(bin_buf); return 1;
+    }
+
+    /* Single contiguous ~992 KB work allocation (pool:640K + skips:220K + rf:120K + w_tmp:12K) */
+    size_t n_work = 327680u + 65536u + 32768u + 14336u + 5u * 12288u + 6144u;
+    work_mem = (int16_t *)malloc(n_work * sizeof(int16_t));
+    if (!work_mem) {
+        fprintf(stderr, "Error: out of memory (v3 work)\n");
+        free(bin_buf); return 1;
+    }
+    int16_t *p = work_mem;
+    wk.pool  = p; p += 327680u;
+    wk.s1    = p; p += 65536u;
+    wk.s2    = p; p += 32768u;
+    wk.s3    = p; p += 14336u;
+    wk.x     = p; p += 12288u;
+    wk.v1    = p; p += 12288u;
+    wk.v2    = p; p += 12288u;
+    wk.v_u   = p; p += 12288u;
+    wk.x_tmp = p; p += 12288u;
+    wk.w_tmp = p;
+
+    rng_state = seed ? seed : 1u;
+    for (i = 0; i < m.in_ch * 32u * 32u; i++) {
+        wk.x[i] = (int16_t)(rand_gauss_q88() << 3); /* Q4.11 */
+    }
+
+    out_rgb = wk.pool + 262144u; /* buf_c (128 KB): never overlaps esr_a/b or vga_present scratch! */
+#if DOS_VGA
+    vga_init();
+#else
+    printf("PERSIAN386 v3: generating %dx%d Persian cat (seed=%u, %u RF steps, solver=%u)...\n",
+           (m.flags_v3 & 1u) ? 128 : ((m.in_ch == 12) ? 64 : 32),
+           (m.flags_v3 & 1u) ? 128 : ((m.in_ch == 12) ? 64 : 32),
+           seed, m.rf_steps, m.solver);
+#endif
+
+    for (s = 0; s < m.rf_steps; s++) {
+        v3_rf_step(&m, &wk, s);
+#if DOS_VGA
+        if (m.in_ch == 12) {
+            v3_pixel_shuffle_2x(wk.x_tmp, out_rgb, 3, 32, 32);
+            vga_present(out_rgb, 64, V3_Q11_ONE, wk.pool);
+        } else {
+            vga_present(wk.x_tmp, 32, V3_Q11_ONE, wk.pool);
+        }
+#endif
+    }
+
+    out_sz = v3_decode_output(&m, &wk, wk.x, out_rgb);
+#if DOS_VGA
+    vga_present(out_rgb, out_sz, V3_Q11_ONE, wk.pool);
+    getch();
+    vga_close();
+#endif
+
+    save_bmp(out_path, out_rgb, out_sz, V3_Q11_ONE);
+    printf("Saved %s (%dx%d)\n", out_path, out_sz, out_sz);
+    free(work_mem);
+    free(bin_buf);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     Model model;
-    uint32_t seed = 42;
+    uint32_t seed = 42, ver = 0;
     const char *weights_path = "PERSIAN.BIN";
     const char *out_path = "CAT.BMP";
     uint32_t i, s;
+    FILE *probe;
 
     if (argc >= 2) seed = (uint32_t)strtoul(argv[1], NULL, 10);
     if (argc >= 3) out_path = argv[2];
     if (argc >= 4) weights_path = argv[3];
 
+    /* Peek version field to dispatch v3 cleanly without allocating v2 buffers */
+    probe = fopen(weights_path, "rb");
+    if (probe) {
+        char magic[8];
+        if (fread(magic, 1, 8, probe) == 8 && memcmp(magic, "PCAT386\0", 8) == 0) {
+            if (fread(&ver, 4, 1, probe) != 1) ver = 0;
+        }
+        fclose(probe);
+    }
+    if (ver == 3) {
+        return run_v3(weights_path, out_path, seed);
+    }
+
     if (load_model(weights_path, &model) != 0) {
+        return 1;
+    }
+    if (alloc_v2_work(model.flags) != 0) {
+        fprintf(stderr, "Error: out of memory (work buffers)\n");
+        free_model(&model);
         return 1;
     }
 
@@ -863,10 +1091,10 @@ int main(int argc, char **argv) {
 
 #if DOS_VGA
     vga_init();
-    vga_present(buf_x, 32, q_one);
+    vga_present(buf_x, 32, q_one, buf_a);
 #else
     printf("PERSIAN386: generating %s Persian cat (seed=%u, %u DDIM steps)...\n",
-           (model.flags & 4u) ? "64x64" : "32x32", seed, model.ddim_steps);
+           (model.flags & (4u | 32u | 64u)) ? "64x64" : "32x32", seed, model.ddim_steps);
 #endif
 
     for (s = 0; s < model.ddim_steps; s++) {
@@ -886,14 +1114,14 @@ int main(int argc, char **argv) {
         }
         ddim_step(buf_x, buf_eps, &model.sched[s], (s == model.ddim_steps - 1), q_one);
 #if DOS_VGA
-        vga_present(buf_x, 32, q_one);
+        vga_present(buf_x, 32, q_one, buf_a);
 #endif
     }
 
-    if (model.flags & (4u | 32u)) {
+    if (model.flags & (4u | 32u | 64u)) {
         sr_upscale_2x(&model, buf_x, buf_sr_in);
 #if DOS_VGA
-        vga_present(buf_sr_in, 64, q_one);
+        vga_present(buf_sr_in, 64, q_one, buf_a);
 #endif
         save_bmp(out_path, buf_sr_in, 64, q_one);
     } else {
@@ -906,6 +1134,7 @@ int main(int argc, char **argv) {
 #endif
 
     printf("Saved %s\n", out_path);
+    free(v2_pool);
     free_model(&model);
     return 0;
 }
