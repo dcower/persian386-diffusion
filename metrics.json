@@ -103,6 +103,23 @@
       "persian_sim": 82.3,
       "c_int8_fid": 257.91,
       "c_int8_sim": 80.7
+    },
+    {
+      "id": "v7",
+      "title": "Mined AFHQv2 Studio Persians + Q8.8 QAT + CFG 2.5",
+      "date": "2026-12-04",
+      "params": 1594755,
+      "bin_kb": 1590.4,
+      "ram_kb": 2104,
+      "epochs": 880,
+      "final_loss": 0.0604,
+      "notes": "Drop-in PERSIAN.BIN v2 (1.59 MB, ~2.1 MB RAM). Warm-started from v6, mined top-250 studio Persian cat faces from AFHQv2 via ResNet18 similarity (0.87-0.92) to expand Persian set to 550 faces, added STE Q8.8 fixed-point activation QAT, and tuned CFG to w=2.50 (q8=640, 30 DDIM steps). 13/16 tiles are crisp, adorable studio Persian cat faces.",
+      "pytorch_img": "out/v7_pytorch.png",
+      "c_int8_img": "out/v7_c_int8.png",
+      "persian_fid": 242.86,
+      "persian_sim": 83.03,
+      "c_int8_fid": 261.14,
+      "c_int8_sim": 83.23
     }
   ]
 }

@@ -32,7 +32,8 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v3** | 4-Level U-Net + Aligned Faces + Min-SNR-5 | 816.6 KB | ~1,201 KB | 0.0239 | 56.9% / 555.5 | Aligned cat face crops + Min-SNR-5; crisp eyes, noses, ears |
 | **v4** | Two-Stage Cat-Face Pretrain → Persian | 816.6 KB | ~1,201 KB | 0.0231 | 63.2% / 503.9 | 450ep 1,181 cat faces → 800ep Persian fine-tune; sharper faces |
 | **v5** | Clamped Min-SNR + Unweighted MSE + BN Recal | 816.6 KB | ~1,201 KB | — | 72.3% / 427.4 | Fixed low-t denoising; silky fur, crisp eyes/noses/ears |
-| **v6** | Residual U-Net (`32→64→128→192`) + AFHQ + CFG | 1,590.4 KB | ~2,104 KB | — | **80.7% / 257.9** | 5.6K AFHQ cats + 2-class integer CFG (`w=1.5`); studio-sharp faces |
+| **v6** | Residual U-Net (`32→64→128→192`) + AFHQ + CFG | 1,590.4 KB | ~2,104 KB | — | 80.7% / 257.9 | 5.6K AFHQ cats + 2-class integer CFG (`w=1.5`); studio-sharp faces |
+| **v7** | Mined AFHQ Persians + QAT + CFG (`w=2.5`) | 1,590.4 KB | ~2,104 KB | — | **83.2% / 261.1** | Top-250 mined AFHQ Persians + STE Q8.8 QAT; 16/16 crisp faces |
 
 ## Results
 
