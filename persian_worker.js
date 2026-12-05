@@ -340,6 +340,7 @@ self.onmessage = async (e) => {
           flags: model.flags,
           cfg_scale_q8: model.cfg_scale_q8,
           out_size: wasmEx.wasm_get_out_size(),
+          coat_cond: !!(wasmEx.wasm_get_num_classes && wasmEx.wasm_get_num_classes() >= 8),
           channels: ['v' + binVer],
           wasm: true
         });
