@@ -4,20 +4,24 @@
   "iterations": [
     {
       "id": "v1",
-      "title": "3-Level Tiny U-Net (16→32→64, 8x8 bottleneck)",
+      "title": "3-Level Tiny U-Net (16\u219232\u219264, 8x8 bottleneck)",
       "date": "2026-12-04",
       "params": 118368,
       "bin_kb": 124.9,
       "ram_kb": 450,
       "epochs": 800,
       "final_loss": 0.0722,
-      "notes": "Baseline 3-level U-Net (11 Conv3x3 layers, 20-step DDIM, Oxford-IIIT Pet center crops). Proved end-to-end 386 INT8 pipeline with zero quantization collapse, but 8x8 bottleneck lacked global receptive field — outputs are blurry cat-colored blobs.",
+      "notes": "Baseline 3-level U-Net (11 Conv3x3 layers, 20-step DDIM, Oxford-IIIT Pet center crops). Proved end-to-end 386 INT8 pipeline with zero quantization collapse, but 8x8 bottleneck lacked global receptive field \u2014 outputs are blurry cat-colored blobs.",
       "pytorch_img": "out/v1_pytorch.png",
-      "c_int8_img": "out/v1_c_int8.png"
+      "c_int8_img": "out/v1_c_int8.png",
+      "persian_fid": 468.89,
+      "persian_sim": 68.86,
+      "c_int8_fid": 535.1,
+      "c_int8_sim": 62.62
     },
     {
       "id": "v2",
-      "title": "4-Level U-Net (24→48→96→128, 4x4 bottleneck)",
+      "title": "4-Level U-Net (24\u219248\u219296\u2192128, 4x4 bottleneck)",
       "date": "2026-12-04",
       "params": 841475,
       "bin_kb": 816.6,
@@ -26,7 +30,11 @@
       "final_loss": 0.0557,
       "notes": "4-level U-Net (15 Conv3x3 layers, 4x4 bottleneck for full 32x32 receptive field, 30-step DDIM, 2500 epochs). Clear step up in fluffy silhouettes and Persian coat colors, but unaligned full-body/mixed poses across 200 images still blur facial features (eyes/nose/ears).",
       "pytorch_img": "out/v2_pytorch.png",
-      "c_int8_img": "out/v2_c_int8.png"
+      "c_int8_img": "out/v2_c_int8.png",
+      "persian_fid": 392.84,
+      "persian_sim": 73.26,
+      "c_int8_fid": 449.17,
+      "c_int8_sim": 68.81
     },
     {
       "id": "v3",
@@ -37,9 +45,30 @@
       "ram_kb": 1201,
       "epochs": 2000,
       "final_loss": 0.0239,
-      "notes": "Same 386-friendly 4-level U-Net (816.6 KB PERSIAN.BIN, ~1.2 MB RAM) trained on 200 tightly aligned Persian cat face crops (100 Oxford-IIIT XML head bboxes + 100 trimap head crops) with 36→32 crop jitter, Min-SNR-5 loss weighting (0.0239 weighted / 0.0661 unweighted MSE), and EMA warmup. Breakthrough: unmistakable Persian cat faces with crisp eyes, flat noses, pointed ears, and fluffy cheeks!",
+      "notes": "Same 386-friendly 4-level U-Net (816.6 KB PERSIAN.BIN, ~1.2 MB RAM) trained on 200 tightly aligned Persian cat face crops (100 Oxford-IIIT XML head bboxes + 100 trimap head crops) with 36\u219232 crop jitter, Min-SNR-5 loss weighting (0.0239 weighted / 0.0661 unweighted MSE), and EMA warmup. Breakthrough: unmistakable Persian cat faces with crisp eyes, flat noses, pointed ears, and fluffy cheeks!",
       "pytorch_img": "out/v3_pytorch.png",
-      "c_int8_img": "out/v3_c_int8.png"
+      "c_int8_img": "out/v3_c_int8.png",
+      "persian_fid": 485.32,
+      "persian_sim": 64.2,
+      "c_int8_fid": 555.51,
+      "c_int8_sim": 56.87
+    },
+    {
+      "id": "v4",
+      "title": "Two-Stage Cat-Face Pretrain \u2192 Persian Fine-Tune",
+      "date": "2026-12-04",
+      "params": 841475,
+      "bin_kb": 816.6,
+      "ram_kb": 1201,
+      "epochs": 1250,
+      "final_loss": 0.0231,
+      "notes": "Drop-in compatible 4-level U-Net (816.6 KB PERSIAN.BIN, ~1.2 MB RAM). Stage 1 pretrained 450 epochs on 1,181 exact XML head-bbox cat faces (12 Oxford-IIIT breeds, 2,362 w/ flip) for rock-solid cat face geometry; Stage 2 fine-tuned 800 epochs on 200 aligned Persian faces (2x weight on 100 exact XML Persian faces). Sharper ears, eyes, and grumpy flat Persian noses across more seeds.",
+      "pytorch_img": "out/v4_pytorch.png",
+      "c_int8_img": "out/v4_c_int8.png",
+      "persian_fid": 454.03,
+      "persian_sim": 66.65,
+      "c_int8_fid": 503.93,
+      "c_int8_sim": 63.17
     }
   ]
 }

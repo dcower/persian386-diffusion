@@ -25,11 +25,12 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 
 ## Hillclimbing Progress
 
-| Iter | Architecture | Params | `PERSIAN.BIN` | RAM | Epochs | Final Loss | Notes |
-|---|---|---|---|---|---|---|---|
-| **v1** | 3-Level Tiny U-Net (`16→32→64`, 8×8 bottleneck) | 118,368 | 124.9 KB | ~450 KB | 800 | 0.0722 | Baseline; proved zero-FPU INT8 pipeline, blurry blobs due to 8×8 bottleneck |
-| **v2** | 4-Level U-Net (`24→48→96→128`, 4×4 bottleneck) | 841,475 | 816.6 KB | ~1,201 KB | 2500 | 0.0557 | 15 Conv3x3 layers, 30-step DDIM; fluffy silhouettes & coat colors, unaligned poses blur faces |
-| **v3** | 4-Level U-Net + Aligned Face Crops + Min-SNR-5 | 841,475 | 816.6 KB | ~1,201 KB | 2000 | 0.0239 | Aligned cat face crops + Min-SNR-5 + EMA warmup; crisp eyes, flat noses, ears, fluffy cheeks |
+| Iter | Architecture | `PERSIAN.BIN` | RAM | Loss | 386 INT8 Sim / FID | Notes |
+|---|---|---|---|---|---|---|
+| **v1** | 3-Level Tiny U-Net (`16→32→64`, 8×8) | 124.9 KB | ~450 KB | 0.0722 | — | Baseline; proved zero-FPU INT8 pipeline |
+| **v2** | 4-Level U-Net (`24→48→96→128`, 4×4) | 816.6 KB | ~1,201 KB | 0.0557 | — | 15 Conv3x3 layers, 30-step DDIM; unaligned poses blur faces |
+| **v3** | 4-Level U-Net + Aligned Faces + Min-SNR-5 | 816.6 KB | ~1,201 KB | 0.0239 | 56.9% / 555.5 | Aligned cat face crops + Min-SNR-5; crisp eyes, noses, ears |
+| **v4** | Two-Stage Cat-Face Pretrain → Persian | 816.6 KB | ~1,201 KB | 0.0231 | **63.2% / 503.9** | 450ep 1,181 cat faces → 800ep Persian fine-tune; sharper faces |
 
 ## Results
 

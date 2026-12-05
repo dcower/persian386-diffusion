@@ -354,9 +354,9 @@
 
           <div class="wb-stats">
             <div class="wb-stat"><div class="k">Final Loss</div><div class="v" id="st-loss">—</div></div>
+            <div class="wb-stat"><div class="k">386 INT8 Sim / FID</div><div class="v" id="st-sim">—</div></div>
             <div class="wb-stat"><div class="k">PERSIAN.BIN</div><div class="v" id="st-bin">—</div></div>
-            <div class="wb-stat"><div class="k">Runtime RAM</div><div class="v" id="st-ram">—</div></div>
-            <div class="wb-stat"><div class="k">Epochs / Params</div><div class="v" id="st-ep">—</div></div>
+            <div class="wb-stat"><div class="k">RAM / Params</div><div class="v" id="st-ram">—</div></div>
           </div>
 
           <div class="inspector">
@@ -379,8 +379,12 @@
     <section class="lower-grid">
       <div class="panel-box">
         <h2>
-          <span>Hillclimbing Loss Curve</span>
-          <span style="font-size:0.75rem;color:var(--muted);font-weight:400;">Click a point to jump</span>
+          <span>Hillclimbing Progress</span>
+          <span class="wb-mode" id="chart-metric-btns">
+            <button class="wb-btn active" data-metric="c_int8_sim">Sim %</button>
+            <button class="wb-btn" data-metric="c_int8_fid">FID</button>
+            <button class="wb-btn" data-metric="final_loss">Loss</button>
+          </span>
         </h2>
         <svg id="hc-chart" viewBox="0 0 560 200" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
@@ -414,6 +418,7 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
       let iters = [];
       let activeIdx = 0;
       let viewMode = 'c';
+      let chartMetric = 'c_int8_sim';
       let vgaMode = false;
       let selectedTile = { row: 0, col: 0 };
 
@@ -469,11 +474,13 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         document.getElementById('wb-notes').textContent = it.notes || it.description || '';
         const loss = it.final_loss ?? it.loss;
         document.getElementById('st-loss').textContent = loss != null ? Number(loss).toFixed(4) : '—';
+        const sim = it.c_int8_sim ?? it.persian_sim;
+        const fid = it.c_int8_fid ?? it.persian_fid;
+        document.getElementById('st-sim').textContent = (sim != null ? `${Number(sim).toFixed(1)}%` : '—') + (fid != null ? ` / ${Number(fid).toFixed(0)}` : '');
         document.getElementById('st-bin').textContent = it.bin_kb != null ? `${it.bin_kb} KB` : '—';
-        document.getElementById('st-ram').textContent = it.ram_kb != null ? `~${it.ram_kb} KB` : '—';
-        const ep = it.epochs != null ? `${it.epochs} ep` : '—';
+        const ram = it.ram_kb != null ? `~${it.ram_kb} KB` : '—';
         const pr = it.params != null ? `${Math.round(it.params / 1000)}K` : '—';
-        document.getElementById('st-ep').textContent = `${ep} / ${pr}`;
+        document.getElementById('st-ram').textContent = `${ram} / ${pr}`;
 
         const cSrc = it.c_int8_img || it.c_img || `out/${ver}_c_int8.png`;
         const tSrc = it.pytorch_img || it.torch_image || `out/${ver}_pytorch.png`;
@@ -505,16 +512,18 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
       }
 
       function renderChart() {
-        const pts = iters.map((it, i) => ({
-          idx: i,
-          label: it.version || it.id || ('v' + (i + 1)),
-          loss: Number(it.final_loss ?? it.loss)
-        })).filter(p => Number.isFinite(p.loss));
+        const pts = iters.map((it, i) => {
+          let val = it[chartMetric];
+          if (val == null && chartMetric === 'c_int8_sim') val = it.persian_sim;
+          if (val == null && chartMetric === 'c_int8_fid') val = it.persian_fid;
+          if (val == null && chartMetric === 'final_loss') val = it.loss;
+          return { idx: i, label: it.version || it.id || ('v' + (i + 1)), val: Number(val) };
+        }).filter(p => Number.isFinite(p.val));
 
         if (!pts.length) { chartSvg.innerHTML = ''; return; }
         const W = 560, H = 200, padL = 50, padR = 24, padT = 20, padB = 30;
         const plotW = W - padL - padR, plotH = H - padT - padB;
-        let minL = Math.min(...pts.map(p => p.loss)), maxL = Math.max(...pts.map(p => p.loss));
+        let minL = Math.min(...pts.map(p => p.val)), maxL = Math.max(...pts.map(p => p.val));
         if (minL === maxL) { minL -= 0.02; maxL += 0.02; }
         const pad = (maxL - minL) * 0.15;
         minL = Math.max(0, minL - pad);
@@ -522,24 +531,26 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
 
         const xAt = i => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
         const yAt = v => padT + (1 - (v - minL) / (maxL - minL)) * plotH;
+        const fmt = v => chartMetric === 'final_loss' ? v.toFixed(4) : (chartMetric === 'c_int8_sim' ? v.toFixed(1) + '%' : v.toFixed(0));
+        const axisFmt = v => chartMetric === 'final_loss' ? v.toFixed(3) : v.toFixed(0);
 
         let svg = '';
         for (let g = 0; g <= 4; g++) {
           const y = padT + (g / 4) * plotH;
           const val = maxL - (g / 4) * (maxL - minL);
           svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#252e42" stroke-dasharray="3,3"/>`;
-          svg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8b9bb4" font-size="10">${val.toFixed(3)}</text>`;
+          svg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#8b9bb4" font-size="10">${axisFmt(val)}</text>`;
         }
         if (pts.length > 1) {
-          const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.loss).toFixed(1)}`).join(' ');
+          const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ');
           svg += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="2.5"/>`;
         }
         pts.forEach((p, i) => {
-          const x = xAt(i), y = yAt(p.loss);
+          const x = xAt(i), y = yAt(p.val);
           const isAct = p.idx === activeIdx;
           svg += `<g style="cursor:pointer" data-idx="${p.idx}">`;
           svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 6 : 4.5}" fill="${isAct ? '#4ade80' : '#38bdf8'}" stroke="#080a0f" stroke-width="1.5"/>`;
-          svg += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="10">${p.loss.toFixed(4)}</text>`;
+          svg += `<text x="${x.toFixed(1)}" y="${(y - 10).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="10">${fmt(p.val)}</text>`;
           svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isAct ? '#4ade80' : '#8b9bb4'}" font-size="11">${esc(p.label)}</text>`;
           svg += `</g>`;
         });
@@ -552,7 +563,15 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         });
       }
 
-      document.querySelectorAll('.wb-mode .wb-btn').forEach(btn => {
+      document.querySelectorAll('#chart-metric-btns .wb-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chartMetric = btn.dataset.metric;
+          document.querySelectorAll('#chart-metric-btns .wb-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderChart();
+        });
+      });
+
+      document.querySelectorAll('.wb-mode .wb-btn[data-mode]').forEach(btn => {
         btn.addEventListener('click', () => {
           viewMode = btn.dataset.mode;
           document.querySelectorAll('.wb-mode .wb-btn').forEach(b => b.classList.toggle('active', b === btn));
