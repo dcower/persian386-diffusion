@@ -447,6 +447,34 @@
       white-space: pre-wrap;
       line-height: 1.45;
     }
+    .tip {
+      position: relative;
+      display: inline-block;
+      color: var(--muted);
+      cursor: help;
+      font-size: 0.7rem;
+      margin-left: 0.25rem;
+      text-transform: none;
+    }
+    .tip:hover::after, .tip:focus::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: 130%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      background: #080a0f;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.4rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 400;
+      line-height: 1.35;
+      z-index: 20;
+      pointer-events: none;
+      white-space: normal;
+    }
     pre {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -564,10 +592,10 @@
           </div>
 
           <div class="wb-stats">
-            <div class="wb-stat"><div class="k">Final Loss</div><div class="v" id="st-loss">—</div></div>
-            <div class="wb-stat"><div class="k">386 INT8 Sim / FID</div><div class="v" id="st-sim">—</div></div>
+            <div class="wb-stat"><div class="k">Final Loss<span class="tip" tabindex="0" data-tip="Final training noise-prediction loss (MSE or Min-SNR-weighted MSE; lower is better within the same schedule).">[?]</span></div><div class="v" id="st-loss">—</div></div>
+            <div class="wb-stat"><div class="k">386 INT8 Sim / FID<span class="tip" tabindex="0" data-tip="ResNet18 cosine similarity % (higher is better) and Fréchet Distance (lower is better) vs real Persian photos. v12–v18 are evaluated at native 64×64.">[?]</span></div><div class="v" id="st-sim">—</div></div>
             <div class="wb-stat"><div class="k">PERSIAN.BIN</div><div class="v" id="st-bin">—</div></div>
-            <div class="wb-stat"><div class="k">RAM / Params</div><div class="v" id="st-ram">—</div></div>
+            <div class="wb-stat"><div class="k">RAM / Params<span class="tip" tabindex="0" data-tip="Peak 386 runtime RAM (INT8 weights + static activation buffers) out of the 8 MB MS-DOS / CWSDPMI budget.">[?]</span></div><div class="v" id="st-ram">—</div></div>
           </div>
 
           <div class="inspector">
@@ -592,9 +620,9 @@
         <h2>
           <span>Hillclimbing Progress</span>
           <span class="wb-mode" id="chart-metric-btns">
-            <button class="wb-btn active" data-metric="c_int8_sim">Sim %</button>
-            <button class="wb-btn" data-metric="c_int8_fid">FID</button>
-            <button class="wb-btn" data-metric="final_loss">Loss</button>
+            <button class="wb-btn active" data-metric="c_int8_sim" title="Mean ResNet18 cosine similarity (%) vs real Persian cat photos (higher is better; v12–v18 at 64×64)">Sim %</button>
+            <button class="wb-btn" data-metric="c_int8_fid" title="Fréchet Distance in ResNet18 feature space vs real Persian cat photos (lower is better)">FID</button>
+            <button class="wb-btn" data-metric="final_loss" title="Final training noise-prediction loss (MSE or Min-SNR-weighted MSE; lower is better)">Loss</button>
           </span>
         </h2>
         <svg id="hc-chart" viewBox="0 0 560 200" preserveAspectRatio="xMidYMid meet"></svg>
