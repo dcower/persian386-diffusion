@@ -475,19 +475,15 @@
   <div class="wrap">
     <header>
       <div>
-        <div class="badge">INTEL 80386 &bull; MS-DOS &bull; 8MB RAM &bull; NO FPU</div>
-        <h1>PERSIAN386 Workbench</h1>
-        <p class="subtitle">Pure fixed-point INT8 diffusion generating 32&times;32 RGB Persian cats on a 1991 386 PC.</p>
+        <h1>PERSIAN386</h1>
+        <p class="subtitle">Fixed-point INT8 diffusion generating 64&times;64 Persian cats on a 386 under MS-DOS (8 MB RAM, no FPU).</p>
       </div>
-      <div class="wb-scrubber" id="hc-status">Loading metrics.json&hellip;</div>
+      <div class="wb-scrubber" id="hc-status">Loading&hellip;</div>
     </header>
 
     <section class="crt-panel" id="live-386">
       <div class="crt-top">
-        <h2>
-          <span>LIVE 386 DIFFUSION CRT</span>
-          <span class="badge" style="margin:0;">WEB WORKER &bull; PERSIAN.BIN</span>
-        </h2>
+        <h2>386 Diffusion CRT</h2>
         <div class="crt-row">
           <button class="wb-btn active" id="scanline-toggle">Scanlines: ON</button>
           <button class="wb-btn" id="dl-png-btn" disabled>Download PNG</button>
@@ -593,8 +589,8 @@
 
       <div class="panel-box dos-slot">
         <h2>
-          <span>MS-DOS VGA Mode 13h Color Gallery</span>
-          <span style="font-size:0.72rem;color:var(--green);border:1px solid var(--green);padding:0.1rem 0.4rem;border-radius:3px;font-weight:400;">320&times;200 &bull; 6&times;6&times;6 DAC &bull; 8MB 386</span>
+          <span>DOSBox VGA Mode 13h</span>
+          <span style="font-size:0.75rem;color:var(--muted);font-weight:400;">320&times;200, 8 MB 386</span>
         </h2>
         <img id="dos-img" src="out/dosbox_vga.png" alt="PERSIAN.EXE running in MS-DOS VGA Mode 13h" style="display:none;" onload="this.style.display='block';document.getElementById('dos-wait').style.display='none';" />
         <div class="dos-placeholder" id="dos-wait">
@@ -612,8 +608,7 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
     </section>
 
     <footer>
-      <span>Source &amp; weights: <a href="https://github.com/dcower/persian386-diffusion">github.com/dcower/persian386-diffusion</a></span>
-      <span>200 aligned Persian cat faces &bull; 4-level Tiny U-Net &bull; Pure-integer Q8.8</span>
+      <span><a href="https://github.com/dcower/persian386-diffusion">github.com/dcower/persian386-diffusion</a></span>
     </footer>
   </div>
 
