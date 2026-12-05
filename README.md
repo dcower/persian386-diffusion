@@ -31,7 +31,8 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v2** | 4-Level U-Net (`24→48→96→128`, 4×4) | 816.6 KB | ~1,201 KB | 0.0557 | — | 15 Conv3x3 layers, 30-step DDIM; unaligned poses blur faces |
 | **v3** | 4-Level U-Net + Aligned Faces + Min-SNR-5 | 816.6 KB | ~1,201 KB | 0.0239 | 56.9% / 555.5 | Aligned cat face crops + Min-SNR-5; crisp eyes, noses, ears |
 | **v4** | Two-Stage Cat-Face Pretrain → Persian | 816.6 KB | ~1,201 KB | 0.0231 | 63.2% / 503.9 | 450ep 1,181 cat faces → 800ep Persian fine-tune; sharper faces |
-| **v5** | Clamped Min-SNR + Unweighted MSE + BN Recal | 816.6 KB | ~1,201 KB | — | **72.3% / 427.4** | Fixed low-t denoising; silky fur, crisp eyes/noses/ears |
+| **v5** | Clamped Min-SNR + Unweighted MSE + BN Recal | 816.6 KB | ~1,201 KB | — | 72.3% / 427.4 | Fixed low-t denoising; silky fur, crisp eyes/noses/ears |
+| **v6** | Residual U-Net (`32→64→128→192`) + AFHQ + CFG | 1,590.4 KB | ~2,104 KB | — | **80.7% / 257.9** | 5.6K AFHQ cats + 2-class integer CFG (`w=1.5`); studio-sharp faces |
 
 ## Results
 

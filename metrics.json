@@ -86,6 +86,23 @@
       "persian_sim": 79.01,
       "c_int8_fid": 427.4,
       "c_int8_sim": 72.33
+    },
+    {
+      "id": "v6",
+      "title": "Wider Residual U-Net (32\u219264\u2192128\u2192192) + AFHQv2 + Integer CFG",
+      "date": "2026-12-04",
+      "params": 1594755,
+      "bin_kb": 1590.4,
+      "ram_kb": 2104,
+      "epochs": 440,
+      "final_loss": 0.0563,
+      "notes": "Major architecture & data leap (PERSIAN.BIN v2, 1.59 MB INT8, ~2.1 MB RAM \u2014 26% of 8 MB limit). Wider 32\u219264\u2192128\u2192192 4-level U-Net with residual skips on all 7 _b blocks + pure-integer 2-class CFG (w=1.50, q8=384) trained on 5,653 AFHQv2 studio cat faces + 1,181 Oxford-IIIT XML cat faces + 200 aligned Persian faces. Photo-realistic 32x32 Persian cat faces with glowing eyes, pink flat noses, pointy ears, and fluffy ruffs across the grid.",
+      "pytorch_img": "out/v6_pytorch.png",
+      "c_int8_img": "out/v6_c_int8.png",
+      "persian_fid": 259.38,
+      "persian_sim": 82.3,
+      "c_int8_fid": 257.91,
+      "c_int8_sim": 80.7
     }
   ]
 }
