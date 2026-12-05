@@ -33,10 +33,22 @@ let activeJobId = 0;
 let pendingJob = null;
 let running = false;
 let pacingMs = 0;
+let pacingTimer = null;
+let pacingResolve = null;
+
+function flushPacing() {
+  if (pacingTimer) { clearTimeout(pacingTimer); pacingTimer = null; }
+  if (pacingResolve) { const r = pacingResolve; pacingResolve = null; r(); }
+}
 
 const yieldCh = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
 function yieldTick() {
-  if (pacingMs > 0) return new Promise(r => setTimeout(r, pacingMs));
+  if (pacingMs > 0) {
+    return new Promise(r => {
+      pacingResolve = r;
+      pacingTimer = setTimeout(() => { pacingTimer = null; pacingResolve = null; r(); }, pacingMs);
+    });
+  }
   if (yieldCh) return new Promise(r => { yieldCh.port1.onmessage = r; yieldCh.port2.postMessage(null); });
   return new Promise(r => setTimeout(r, 0));
 }
@@ -269,13 +281,16 @@ async function runJob(job) {
     const outSize = ex.wasm_get_out_size();
     const stepSize = ex.wasm_get_step_size ? ex.wasm_get_step_size() : 32;
     const t0 = performance.now();
+    let computeMs = 0;
     const s = (seed >>> 0) || 1;
+    const cs0 = performance.now();
     const noisePtr = (ex.wasm_start_class && classIdx != null)
       ? ex.wasm_start_class(s, classIdx | 0)
       : ex.wasm_start(s);
+    computeMs += performance.now() - cs0;
 
     const noiseRgb = q88ToRgb(new Int16Array(ex.memory.buffer, noisePtr, 3 * stepSize * stepSize), stepSize);
-    self.postMessage({ type: 'step', jobId, step: 0, total: steps, elapsedMs: 0, rgb: noiseRgb, size: stepSize }, [noiseRgb.buffer]);
+    self.postMessage({ type: 'step', jobId, step: 0, total: steps, elapsedMs: 0, computeMs: 0, rgb: noiseRgb, size: stepSize }, [noiseRgb.buffer]);
 
     for (let step = 0; step < steps; step++) {
       await yieldTick();
@@ -283,11 +298,13 @@ async function runJob(job) {
         self.postMessage({ type: 'cancelled', jobId });
         return;
       }
+      const c0 = performance.now();
       const ptr = ex.wasm_step(step);
+      computeMs += performance.now() - c0;
       const rgbStep = q88ToRgb(new Int16Array(ex.memory.buffer, ptr, 3 * stepSize * stepSize), stepSize);
       self.postMessage({
         type: 'step', jobId, step: step + 1, total: steps,
-        elapsedMs: Math.round(performance.now() - t0), rgb: rgbStep, size: stepSize
+        elapsedMs: Math.round(performance.now() - t0), computeMs: Math.round(computeMs), rgb: rgbStep, size: stepSize
       }, [rgbStep.buffer]);
     }
 
@@ -297,9 +314,11 @@ async function runJob(job) {
       return;
     }
     if ((flags & (4 | 32 | 64)) || outSize > stepSize) {
-      self.postMessage({ type: 'sr_start', jobId, elapsedMs: Math.round(performance.now() - t0) });
+      self.postMessage({ type: 'sr_start', jobId, elapsedMs: Math.round(performance.now() - t0), computeMs: Math.round(computeMs) });
     }
+    const c1 = performance.now();
     const outPtr = ex.wasm_finish_sr();
+    computeMs += performance.now() - c1;
     if (jobId !== activeJobId) {
       self.postMessage({ type: 'cancelled', jobId });
       return;
@@ -307,7 +326,7 @@ async function runJob(job) {
     const rgbOut = q88ToRgb(new Int16Array(ex.memory.buffer, outPtr, 3 * outSize * outSize), outSize);
     self.postMessage({
       type: 'done', jobId, size: outSize,
-      elapsedMs: Math.round(performance.now() - t0), rgb: rgbOut
+      elapsedMs: Math.round(performance.now() - t0), computeMs: Math.round(computeMs), rgb: rgbOut
     }, [rgbOut.buffer]);
     return;
   }
@@ -422,16 +441,19 @@ self.onmessage = async (e) => {
   const msg = e.data;
   if (msg.type === 'set_pacing') {
     pacingMs = Math.max(0, Number(msg.ms) || 0);
+    flushPacing();
     return;
   }
   if (msg.type === 'cancel') {
     activeJobId++;
     pendingJob = null;
+    flushPacing();
     return;
   }
   if (msg.type === 'load') {
     activeJobId++;
     pendingJob = null;
+    flushPacing();
     try {
       const url = msg.url || 'PERSIAN.BIN';
       let buf = binCache.get(url);
@@ -508,6 +530,7 @@ self.onmessage = async (e) => {
   if (msg.type === 'generate') {
     activeJobId = msg.jobId || (activeJobId + 1);
     pendingJob = { jobId: activeJobId, seed: msg.seed, classIdx: msg.classIdx };
+    flushPacing();
     if (!running) drainQueue();
   }
 };

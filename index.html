@@ -323,7 +323,6 @@
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
       image-rendering: pixelated; object-fit: cover; pointer-events: none;
     }
-    .split-top { position: absolute; inset: 0; overflow: hidden; }
     .split-line {
       position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber); pointer-events: none;
     }
@@ -409,7 +408,8 @@
         <div class="row">
           <button class="hw-btn active" id="clock-wasm-btn">MAX (WASM)</button>
           <button class="hw-btn" id="clock-386-btn">386DX-33</button>
-          <button class="hw-btn active" id="scanline-btn">Scanlines</button>
+          <button class="hw-btn" id="scanline-btn">Scanlines</button>
+          <button class="hw-btn" id="xray-btn" title="Shortcut: X">Split X-Ray</button>
           <button class="hw-btn" id="dac-btn">VGA DAC</button>
         </div>
       </div>
@@ -417,11 +417,13 @@
       <div class="deck-bar" style="background:var(--chassis);">
         <div class="row">
           <label for="model-select" class="mono" style="font-size:0.72rem;color:#8A8275;">MODEL</label>
-          <select id="model-select" class="hw-inp" style="min-width:215px;">
+          <select id="model-select" class="hw-inp" style="min-width:205px;">
             <option value="models/persian_v19.bin" selected>v19 — 64x64 ESRGAN (5.7 MB)</option>
           </select>
           <label for="seed-input" class="mono" style="font-size:0.72rem;color:#8A8275;">SEED</label>
-          <input type="number" id="seed-input" class="hw-inp" value="20" min="1" max="999999" style="width:74px;" />
+          <button class="hw-btn" id="seed-dec-btn" title="Seed - 1">-</button>
+          <input type="number" id="seed-input" class="hw-inp" value="20" min="1" max="999999" style="width:70px;" />
+          <button class="hw-btn" id="seed-inc-btn" title="Seed + 1">+</button>
           <button class="random-cap" id="random-btn" title="Shortcut: R or Space">RANDOM</button>
           <button class="hw-btn" id="gen-btn">Run</button>
           <button class="hw-btn" id="burst-btn">Burst 4x</button>
@@ -451,13 +453,23 @@
       <div class="deck-main" id="view-crt">
         <div class="crt-well">
           <div class="crt-stage">
-            <div class="crt-bezel scanlines" id="crt-bezel">
+            <div class="crt-bezel" id="crt-bezel">
               <canvas id="live-canvas" width="64" height="64"></canvas>
+              <canvas id="xray-canvas" width="64" height="64" style="position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none;pointer-events:none;clip-path:inset(0 50% 0 0);"></canvas>
+              <div id="xray-line" style="position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--amber);display:none;pointer-events:none;"></div>
             </div>
             <div class="dac-panel" id="dac-panel">
               <canvas id="dac-canvas" width="160" height="160"></canvas>
               <div class="dac-info" id="dac-info">Hover DAC register or cat pixel</div>
             </div>
+          </div>
+          <div class="row" style="gap:0.3rem;">
+            <span class="mono" style="font-size:0.68rem;color:#8A8275;">GOLDEN:</span>
+            <button class="hw-btn golden-seed" data-seed="20">#20 Ginger</button>
+            <button class="hw-btn golden-seed" data-seed="26">#26 Snow-White</button>
+            <button class="hw-btn golden-seed" data-seed="17">#17 Lion</button>
+            <button class="hw-btn golden-seed" data-seed="18">#18 Lynx</button>
+            <button class="hw-btn golden-seed" data-seed="2">#2 Tabby</button>
           </div>
           <div class="row" style="justify-content:space-between;">
             <div class="row">
@@ -477,8 +489,8 @@
           <div class="telem-grid">
             <div class="telem-cell"><div class="telem-k">Status</div><div class="telem-v" id="tel-status">—</div></div>
             <div class="telem-cell"><div class="telem-k">Math / FPU</div><div class="telem-v" id="tel-math">INT8 · 0 FLOPS</div></div>
-            <div class="telem-cell"><div class="telem-k">386 RAM</div><div class="telem-v" id="tel-ram">—</div></div>
-            <div class="telem-cell"><div class="telem-k">Bench FID / Sim</div><div class="telem-v" id="tel-fid">—</div></div>
+            <div class="telem-cell"><div class="telem-k">386 RAM</div><div class="telem-v" id="tel-ram">—</div><div style="height:3px;background:#262421;margin-top:3px;"><div id="tel-ram-fill" style="height:100%;width:0%;background:var(--green);"></div></div></div>
+            <div class="telem-cell"><div class="telem-k">FID / Sim / P(Pers)</div><div class="telem-v" id="tel-fid">—</div></div>
           </div>
 
           <div class="scrubber-panel">
@@ -549,9 +561,7 @@
           <div>
             <div class="split-box" id="split-box">
               <img id="split-c" src="" alt="386 INT8 C" />
-              <div class="split-top" id="split-top" style="width:50%;">
-                <img id="split-pt" src="" alt="PyTorch FP32" />
-              </div>
+              <img id="split-pt" src="" alt="PyTorch FP32" style="clip-path:inset(0 50% 0 0);" />
               <div class="split-line" id="split-line" style="left:50%;"></div>
               <span class="split-tag" style="left:6px;color:#8FB4FF;">PyTorch FP32</span>
               <span class="split-tag" style="right:6px;color:#4AE57B;">386 INT8 C</span>
@@ -596,7 +606,7 @@
         </div>
         <div class="ram-track" id="ram-track"></div>
         <div class="row mono" style="justify-content:space-between;font-size:0.72rem;color:var(--ink-2);margin-top:0.4rem;">
-          <span>■ DOS/VGA · ■ PERSIAN.EXE · ■ Static Pool · ■ PERSIAN.BIN · □ Free</span>
+          <span><span style="color:#8A8275;">■</span> DOS/VGA · <span style="color:#2858A8;">■</span> PERSIAN.EXE · <span style="color:#D95D24;">■</span> Static Pool · <span style="color:#2D8A56;">■</span> PERSIAN.BIN · <span style="color:#D8D0C0;">□</span> Free</span>
           <span id="ram-map-summary">—</span>
         </div>
       </div>
@@ -669,7 +679,10 @@
           <a class="p-btn" href="PERSIAN.BIN" download>Download PERSIAN.BIN</a>
         </div>
       </div>
-      <pre class="dos-cmd">C:\PERSIAN&gt; PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</pre>
+      <div class="row" style="margin-top:0.65rem;align-items:stretch;">
+        <pre class="dos-cmd" id="dos-cmd-pre" style="flex:1;margin:0;">C:\PERSIAN&gt; PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN</pre>
+        <button class="p-btn" id="copy-dos-cmd-btn">Copy</button>
+      </div>
     </section>
 
     <footer>
@@ -962,6 +975,7 @@
         const f = stepFrames[scrubIdx];
         stepReadout.textContent = `${f.tag} (${scrubIdx + 1}/${n})`;
         renderFrame(f);
+        if (typeof renderXray === 'function') renderXray();
         filmstripEl.querySelectorAll('.film-cell').forEach(el => {
           el.classList.toggle('active', Number(el.dataset.idx) === scrubIdx);
         });
@@ -1012,6 +1026,27 @@
       }
 
       /* Darkroom Contact Sheet Tray */
+      function saveTray() {
+        try {
+          const pinned = tray.filter(x => x.pinned).slice(0, 12).map(x => {
+            const c = document.createElement('canvas');
+            c.width = x.finalFrame.size; c.height = x.finalFrame.size;
+            drawRgbToCanvas(c, x.finalFrame.rgb, x.finalFrame.size);
+            return { ver: x.ver, url: x.url, seed: x.seed, coat: x.coat, size: x.finalFrame.size, thumb: c.toDataURL('image/png'), pinned: true };
+          });
+          localStorage.setItem(TRAY_KEY, JSON.stringify(pinned));
+        } catch (_) {}
+      }
+
+      function loadTray() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(TRAY_KEY) || '[]');
+          if (!Array.isArray(raw)) return;
+          raw.forEach(p => tray.push({ ver: p.ver, url: p.url || `models/persian_${p.ver}.bin`, seed: p.seed, coat: p.coat || 1, thumb: p.thumb, size: p.size || 64, pinned: true, frames: null, finalFrame: null }));
+          renderTray();
+        } catch (_) {}
+      }
+
       function addToTray(item) {
         tray.unshift(item);
         if (tray.length > 16) {
@@ -1034,10 +1069,17 @@
         `).join('');
         el.querySelectorAll('.tray-item').forEach(node => {
           const i = Number(node.dataset.idx), item = tray[i];
-          drawRgbToCanvas(node.querySelector('canvas'), item.finalFrame.rgb, item.finalFrame.size);
+          const cvs = node.querySelector('canvas');
+          if (item.finalFrame) {
+            drawRgbToCanvas(cvs, item.finalFrame.rgb, item.finalFrame.size);
+          } else if (item.thumb) {
+            cvs.width = item.size || 64; cvs.height = item.size || 64;
+            const img = new Image(); img.onload = () => cvs.getContext('2d').drawImage(img, 0, 0); img.src = item.thumb;
+          }
           node.addEventListener('click', (e) => {
             if (e.target.dataset.pin != null) {
               item.pinned = !item.pinned;
+              saveTray();
               renderTray();
               return;
             }
@@ -1052,6 +1094,13 @@
         trayCursor = i;
         const item = tray[i];
         seedInput.value = item.seed;
+        if (item.url && Array.from(modelSelect.options).some(o => o.value === item.url)) modelSelect.value = item.url;
+        if (item.coat != null) coatIdx = item.coat;
+        if (!item.frames) {
+          setBenchMode('crt');
+          startSingleJob(modelSelect.value, item.seed, null);
+          return;
+        }
         stepFrames = item.frames.slice();
         scrubIdx = stepFrames.length - 1;
         buildFilmstrip();
@@ -1081,7 +1130,13 @@
           const it = iters.find(x => m.url.includes(`_${x.id}.bin`));
           const ramKb = it ? it.ram_kb : (Math.round(m.bytes / 1024) + 750);
           document.getElementById('tel-ram').textContent = `${(ramKb / 1024).toFixed(2)} / 8.00 MB`;
-          document.getElementById('tel-fid').textContent = it && it.c_int8_fid != null ? `${it.c_int8_fid.toFixed(1)} / ${it.c_int8_sim.toFixed(1)}%` : '—';
+          document.getElementById('tel-ram-fill').style.width = `${Math.min(100, (ramKb / 8192) * 100).toFixed(1)}%`;
+          if (it && it.c_int8_fid != null) {
+            const vp = it.c_int8_vit_persian != null ? ` / ${it.c_int8_vit_persian.toFixed(0)}%` : '';
+            document.getElementById('tel-fid').textContent = `${it.c_int8_fid.toFixed(1)} / ${it.c_int8_sim.toFixed(1)}%${vp}`;
+          } else {
+            document.getElementById('tel-fid').textContent = '—';
+          }
           if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(m); }
           return;
         }
@@ -1137,20 +1192,29 @@
           document.getElementById('dl-png4-btn').disabled = false;
           document.getElementById('dl-bmp-btn').disabled = false;
 
-          const est386 = Math.round((m.elapsedMs / 1000) * 18);
-          const speedup = m.elapsedMs > 0 ? Math.round((est386 * 1000) / m.elapsedMs) : 1;
-          document.getElementById('tel-status').textContent = `${m.size}p · ${(m.elapsedMs / 1000).toFixed(2)}s`;
-          logEl.textContent = `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\nDone: ${m.size}x${m.size} ${lbl} in ${(m.elapsedMs / 1000).toFixed(2)}s (Est. 386DX-33: ~${est386}s · ${speedup}x faster)`;
+          const cMs = m.computeMs != null ? m.computeMs : m.elapsedMs;
+          const itCur = iters.find(x => activeModelUrl && activeModelUrl.includes(`_${x.id}.bin`));
+          const params = itCur && itCur.params ? itCur.params : (m.size === 32 ? 120000 : 5500000);
+          const est386 = Math.max(2, Math.round((params / 5500000) * (modelInfo.ddim_steps / 50) * 110));
+          const speedup = cMs > 0 ? Math.round((est386 * 1000) / cMs) : 1;
+          document.getElementById('tel-status').textContent = `${m.size}p · ${(cMs / 1000).toFixed(2)}s`;
+          logEl.textContent = `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\nDone: ${m.size}x${m.size} ${lbl} in ${(cMs / 1000).toFixed(2)}s compute (Est. 386DX-33: ~${est386}s · ${speedup}x faster)`;
 
           const vm = activeModelUrl ? activeModelUrl.match(/persian_(v\d+)\.bin/) : null;
           addToTray({
             ver: vm ? vm[1] : 'v19',
+            url: activeModelUrl,
             seed: Number(seedInput.value),
+            coat: coatIdx,
             finalFrame: finalF,
             frames: stepFrames.slice(),
             pinned: false
           });
           if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(m); }
+          return;
+        }
+        if (m.type === 'cancelled') {
+          if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(null); }
           return;
         }
         if (m.type === 'error') {
@@ -1163,6 +1227,7 @@
 
       async function ensureModelLoaded(url) {
         if (modelInfo && activeModelUrl === url) return modelInfo;
+        if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(null); }
         const loadId = ++currentLoadId;
         logEl.textContent = `C:\\PERSIAN> Loading ${url}...`;
         return new Promise(resolve => {
@@ -1174,6 +1239,10 @@
       async function startSingleJob(url, seed, preemptFrom) {
         stopPlayback();
         syncUrl();
+        const dosCmdEl = document.getElementById('dos-cmd-pre');
+        if (dosCmdEl) dosCmdEl.textContent = `C:\\PERSIAN> PERSIAN.EXE ${seed} CAT.BMP PERSIAN.BIN`;
+        if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(null); }
+        if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(null); }
         isRaceRun = false;
         raceAbort = true;
         const jobId = ++currentJobId;
@@ -1261,9 +1330,70 @@
         setBenchMode('crt');
         startSingleJob(modelSelect.value, Number(seedInput.value) || 1, null);
       });
+      document.getElementById('seed-dec-btn').addEventListener('click', () => {
+        seedInput.value = Math.max(1, (Number(seedInput.value) || 20) - 1);
+        setBenchMode('crt');
+        startSingleJob(modelSelect.value, Number(seedInput.value), null);
+      });
+      document.getElementById('seed-inc-btn').addEventListener('click', () => {
+        seedInput.value = (Number(seedInput.value) || 20) + 1;
+        setBenchMode('crt');
+        startSingleJob(modelSelect.value, Number(seedInput.value), null);
+      });
+      document.querySelectorAll('.golden-seed').forEach(b => {
+        b.addEventListener('click', () => {
+          seedInput.value = b.dataset.seed;
+          setBenchMode('crt');
+          startSingleJob(modelSelect.value, Number(b.dataset.seed), null);
+        });
+      });
+
+      let xrayOn = false;
+      function renderXray() {
+        const xc = document.getElementById('xray-canvas');
+        const xl = document.getElementById('xray-line');
+        if (!xrayOn || !stepFrames.length) {
+          xc.style.display = 'none'; xl.style.display = 'none';
+          return;
+        }
+        const fFinal = stepFrames[scrubIdx];
+        const fBase = stepFrames.length >= 2 ? stepFrames[stepFrames.length - 2] : fFinal;
+        if (fBase.size !== fFinal.size) {
+          drawRgbToCanvas(xc, fBase.rgb, fBase.size);
+        } else {
+          /* Base == Final: show VGA Mode 13h quantized comparison */
+          const q = quantizeMedianCutVga(fFinal.rgb, fFinal.size);
+          xc.width = fFinal.size; xc.height = fFinal.size;
+          const ctx = xc.getContext('2d'), img = ctx.createImageData(fFinal.size, fFinal.size);
+          for (let i = 0; i < fFinal.size * fFinal.size; i++) {
+            const bi = q.mapped[i];
+            img.data[i * 4] = Math.round(q.palette[bi * 3] * 255 / 63);
+            img.data[i * 4 + 1] = Math.round(q.palette[bi * 3 + 1] * 255 / 63);
+            img.data[i * 4 + 2] = Math.round(q.palette[bi * 3 + 2] * 255 / 63);
+            img.data[i * 4 + 3] = 255;
+          }
+          ctx.putImageData(img, 0, 0);
+        }
+        xc.style.display = 'block'; xl.style.display = 'block';
+      }
+      document.getElementById('xray-btn').addEventListener('click', (e) => {
+        xrayOn = !xrayOn;
+        e.target.classList.toggle('active', xrayOn);
+        renderXray();
+      });
+      crtBezel.addEventListener('mousemove', (e) => {
+        if (!xrayOn) return;
+        const r = crtBezel.getBoundingClientRect();
+        const pct = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
+        document.getElementById('xray-canvas').style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+        document.getElementById('xray-line').style.left = pct + '%';
+      });
+
       document.getElementById('stop-btn').addEventListener('click', () => {
         raceAbort = true;
         currentJobId++;
+        if (pendingGenResolve) { const r = pendingGenResolve; pendingGenResolve = null; r(null); }
+        if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(null); }
         worker.postMessage({ type: 'cancel' });
         document.getElementById('status-led').classList.remove('busy');
         document.getElementById('stop-btn').disabled = true;
@@ -1460,6 +1590,8 @@
         else if (e.key === 'v' || e.key === 'V') {
           const btn = document.querySelector('#disp-mode-btns .hw-btn[data-disp="' + (dispMode === 'vga256' ? 'rgb' : 'vga256') + '"]');
           if (btn) btn.click();
+        } else if (e.key === 'x' || e.key === 'X') {
+          document.getElementById('xray-btn').click();
         }
       });
 
@@ -1477,22 +1609,29 @@
         const pFid = it.persian_fid != null ? it.persian_fid.toFixed(1) : '—';
         document.getElementById('evo-stats').textContent = `${ver} · 386 INT8 FID ${cFid} · Sim ${cSim} · FP32 FID ${pFid} · ${it.bin_kb} KB BIN · ~${it.ram_kb} KB RAM`;
         document.getElementById('evo-notes').textContent = `${it.title ? it.title + ': ' : ''}${it.notes || ''}`;
+        const loadBtn = document.getElementById('load-in-bench-btn');
+        const hasBin = Array.from(modelSelect.options).some(o => o.value === `models/persian_${ver}.bin`);
+        loadBtn.disabled = !hasBin;
+        loadBtn.textContent = hasBin ? 'Load in Bench ↑' : 'Archive only (no .bin)';
         renderChart();
       }
 
       function renderChart() {
         const chartSvg = document.getElementById('hc-chart');
+        const ptKey = chartMetric.replace('c_int8_fid', 'persian_fid').replace('c_int8_sim', 'persian_sim').replace('c_int8_', 'pt_');
         const pts = iters.map((it, i) => {
           let val = it[chartMetric];
           if (val == null && chartMetric === 'c_int8_sim') val = it.persian_sim;
           if (val == null && chartMetric === 'c_int8_fid') val = it.persian_fid;
-          return { idx: i, label: it.id || ('v' + (i + 1)), val: Number(val) };
+          const ptVal = it[ptKey];
+          return { idx: i, label: it.id || ('v' + (i + 1)), val: Number(val), ptVal: ptVal != null ? Number(ptVal) : NaN };
         }).filter(p => Number.isFinite(p.val));
         if (!pts.length) { chartSvg.innerHTML = ''; return; }
 
         const W = 560, H = 190, padL = 44, padR = 16, padT = 20, padB = 26;
         const plotW = W - padL - padR, plotH = H - padT - padB;
-        let minL = Math.min(...pts.map(p => p.val)), maxL = Math.max(...pts.map(p => p.val));
+        const allVals = pts.flatMap(p => Number.isFinite(p.ptVal) ? [p.val, p.ptVal] : [p.val]);
+        let minL = Math.min(...allVals), maxL = Math.max(...allVals);
         if (minL === maxL) { minL -= 0.02; maxL += 0.02; }
         const pad = (maxL - minL) * 0.14;
         minL = Math.max(0, minL - pad); maxL += pad;
@@ -1506,6 +1645,10 @@
           const y = padT + (g / 3) * plotH, val = maxL - (g / 3) * (maxL - minL);
           svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#D8D0C0" stroke-dasharray="2,3"/>`;
           svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#8A8275" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
+        }
+        const ptPts = pts.map((p, i) => ({ x: xAt(i), v: p.ptVal })).filter(p => Number.isFinite(p.v));
+        if (ptPts.length > 1) {
+          svg += `<path d="${ptPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#8A8275" stroke-width="1.4" stroke-dasharray="3,3"/>`;
         }
         if (pts.length > 1) {
           svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="#2858A8" stroke-width="2"/>`;
@@ -1533,7 +1676,7 @@
       function updateSplit(clientX) {
         const r = splitBox.getBoundingClientRect();
         const pct = Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100));
-        document.getElementById('split-top').style.width = pct + '%';
+        document.getElementById('split-pt').style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
         document.getElementById('split-line').style.left = pct + '%';
       }
       splitBox.addEventListener('mousedown', (e) => { draggingSplit = true; updateSplit(e.clientX); });
@@ -1670,10 +1813,18 @@
         } catch (_) {}
       }
 
+      document.getElementById('copy-dos-cmd-btn').addEventListener('click', (e) => {
+        const txt = `PERSIAN.EXE ${seedInput.value || 20} CAT.BMP PERSIAN.BIN`;
+        navigator.clipboard?.writeText(txt);
+        e.target.textContent = 'Copied';
+        setTimeout(() => { e.target.textContent = 'Copy'; }, 1200);
+      });
+
       document.querySelectorAll('#disp-mode-btns .hw-btn').forEach(x => x.classList.toggle('active', x.dataset.disp === dispMode));
       document.querySelectorAll('#coat-pills .hw-btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
       crtBezel.classList.toggle('mode13', dispMode === 'mode13');
 
+      loadTray();
       loadMetrics().then(() => {
         startSingleJob(modelSelect.value, initialSeed, null);
       });
