@@ -154,6 +154,23 @@
       "persian_sim": 84.69,
       "c_int8_fid": 279.05,
       "c_int8_sim": 82.59
+    },
+    {
+      "id": "v10",
+      "title": "48\u219296\u2192160\u2192256 Residual U-Net + 4x4 Pure-Integer Self-Attention",
+      "date": "2026-12-05",
+      "params": 2827203,
+      "bin_kb": 2811.3,
+      "ram_kb": 3569,
+      "epochs": 900,
+      "final_loss": 0.0554,
+      "notes": "First-ever 4x4 pure-integer bottleneck self-attention on a 386 (flags=3, 16 tokens, d=64 with exact >>3 scaling and 256-entry integer exp LUT, only +67.5 KB weights, ~3.57 MB total RAM). Warm-started from v8 with zero-init o_proj, cfg=2.50 (q8=640). New all-time Persian similarity record (87.54% PyTorch) with visibly improved left-right eye & ear symmetry across all 16 seeds.",
+      "pytorch_img": "out/v10_pytorch.png",
+      "c_int8_img": "out/v10_c_int8.png",
+      "persian_fid": 222.54,
+      "persian_sim": 87.54,
+      "c_int8_fid": 259.51,
+      "c_int8_sim": 83.93
     }
   ]
 }
