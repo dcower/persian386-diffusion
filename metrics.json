@@ -171,6 +171,23 @@
       "persian_sim": 87.54,
       "c_int8_fid": 259.51,
       "c_int8_sim": 83.93
+    },
+    {
+      "id": "v11",
+      "title": "From-Scratch Co-Adapted 48\u219296\u2192160\u2192256 + 4x4 Integer Self-Attention",
+      "date": "2026-12-05",
+      "params": 2827203,
+      "bin_kb": 2811.3,
+      "ram_kb": 3569,
+      "epochs": 640,
+      "final_loss": 0.0549,
+      "notes": "Drop-in PERSIAN.BIN v2 (flags=3, 2.81 MB, ~3.57 MB RAM, cfg=2.00 [q8=512]). Trained 48\u219296\u2192160\u2192256 + 4x4 pure-integer bottleneck self-attention from scratch (380ep Stage 1 + 260ep Stage 2 Q8.8 QAT + 250-batch BN recal) so the full U-Net co-adapts with global self-attention from epoch 1. Cleaner quantization scales and ultra-sharp studio Persian portraits across all 16 seeds.",
+      "pytorch_img": "out/v11_pytorch.png",
+      "c_int8_img": "out/v11_c_int8.png",
+      "persian_fid": 224.21,
+      "persian_sim": 85.97,
+      "c_int8_fid": 267.19,
+      "c_int8_sim": 81.64
     }
   ]
 }
