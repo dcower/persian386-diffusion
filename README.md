@@ -44,6 +44,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v15** | **8MB Max-Memory (`64→128→224→352` + 64ch SR)** | 5,399.5 KB | ~6,702 KB | — | 77.6% / 332.7 | 64×64 native (`pt 82.2% / 264.9`); adaptive 256-color VGA 13h |
 | **v16** | **8MB + Q4.11 Activations (`flags=15`, 50 steps)** | 5,445.9 KB | ~6,748 KB | — | 77.5% / **328.5** | Best 64×64 C-INT8 FID (`328.5`); `pt 82.3% / 266.3` |
 | **v17** | **8MB + 8×8 & 4×4 Attn + QAT (`flags=31`)** | 5,505.2 KB | ~6,839 KB | — | **78.1%** / 328.8 | Best 64×64 C-INT8 Sim (`78.1%`); `pt 81.5% / 279.3` |
+| **v18** | Cascaded 64×64 Cond Diffusion (`flags=59`) | 5,459.9 KB | ~6,794 KB | 0.0304 | 69.3% / 451.0 | 50+10 DDIM steps; v17 remains active 64×64 champion |
 
 ## Results
 

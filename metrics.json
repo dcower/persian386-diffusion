@@ -296,6 +296,24 @@
       "persian_sim": 81.45,
       "c_int8_fid": 328.8,
       "c_int8_sim": 78.12
+    },
+    {
+      "id": "v18",
+      "title": "Cascaded 64x64 Conditional Diffusion + 8x8 & 4x4 Attn + Q4.11 (flags=59)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 5431350,
+      "bin_kb": 5459.9,
+      "ram_kb": 6794,
+      "epochs": 830,
+      "final_loss": 0.0304,
+      "notes": "True cascaded diffusion on a 386 (flags=59, 5459.9 KB PERSIAN.BIN, ~6794 KB RAM inside 8 MB): 50-step 32x32 CFG + 4x4/8x8 self-attention U-Net followed by a 10-step 64x64 conditional diffusion refiner (48ch, ~90 KB weights, 0 extra static RAM, Q4.11 activations).",
+      "pytorch_img": "out/v18_pytorch.png",
+      "c_int8_img": "out/v18_c_int8.png",
+      "persian_fid": 427.4,
+      "persian_sim": 71.21,
+      "c_int8_fid": 451.02,
+      "c_int8_sim": 69.32
     }
   ]
 }
