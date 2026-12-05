@@ -35,6 +35,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v6** | Residual U-Net (`32→64→128→192`) + AFHQ + CFG | 1,590.4 KB | ~2,104 KB | — | 80.7% / 257.9 | 5.6K AFHQ cats + 2-class integer CFG (`w=1.5`); studio-sharp faces |
 | **v7** | Mined AFHQ Persians + QAT + CFG (`w=2.5`) | 1,590.4 KB | ~2,104 KB | — | **83.2%** / 261.1 | Top-250 mined AFHQ Persians + STE Q8.8 QAT; 16/16 crisp faces |
 | **v8** | Wide `48→96→160→256` Residual U-Net + CFG | 2,743.8 KB | ~3,494 KB | — | 82.3% / 270.4 | PyTorch `86.8% / 218.5`; 16/16 photorealistic Persian faces |
+| **v9** | Full STE INT8 Weight+Act QAT + CFG (`w=2.0`) | 2,743.8 KB | ~3,494 KB | 0.0507 | 82.6% / 279.1 | Lowest MSE `0.0507`; full weight+activation QAT |
 
 ## Results
 

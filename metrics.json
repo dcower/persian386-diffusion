@@ -137,6 +137,23 @@
       "persian_sim": 86.78,
       "c_int8_fid": 270.39,
       "c_int8_sim": 82.33
+    },
+    {
+      "id": "v9",
+      "title": "v8 + Full INT8 Weight & Q8.8 Activation QAT + Pure-Persian Polish",
+      "date": "2026-12-05",
+      "params": 2761219,
+      "bin_kb": 2743.8,
+      "ram_kb": 3494,
+      "epochs": 920,
+      "final_loss": 0.0507,
+      "notes": "Drop-in PERSIAN.BIN v2 (2.74 MB, ~3.49 MB RAM). Warm-started from v8 with full STE per-channel INT8 weight + Q8.8 activation QAT, authentic-weighted Persian fine-tuning (2x Oxford-IIIT + top-180 AFHQv2 Persians), 200-batch BN recalibration, and cfg=2.0 (q8=512). All-time lowest unweighted MSE (0.0507) with razor-sharp blue/gold eyes and symmetrical facial features.",
+      "pytorch_img": "out/v9_pytorch.png",
+      "c_int8_img": "out/v9_c_int8.png",
+      "persian_fid": 237.94,
+      "persian_sim": 84.69,
+      "c_int8_fid": 279.05,
+      "c_int8_sim": 82.59
     }
   ]
 }
