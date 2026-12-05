@@ -429,13 +429,259 @@
       width: 100%;
       height: auto;
       display: block;
-      background: var(--paper);
-      border: 1px solid var(--rule);
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 2px;
       margin-top: 0.6rem;
     }
-    .arch-node { cursor: pointer; }
-    .arch-node rect { transition: stroke-width 80ms ease; }
-    .arch-node:hover rect, .arch-node.active rect { stroke: var(--amber); stroke-width: 2; }
+    .arx-node { cursor: pointer; }
+    .arx-node .arx-shape { transition: stroke 90ms ease, stroke-width 90ms ease, filter 90ms ease; }
+    .arx-node:hover .arx-shape, .arx-node.active .arx-shape {
+      stroke: var(--amber) !important;
+      stroke-width: 2.2 !important;
+    }
+    .arx-caption {
+      margin-top: 0.55rem;
+      padding: 0.65rem 0.8rem;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-left: 3px solid var(--amber);
+      border-radius: 2px;
+      font-size: 0.78rem;
+      color: var(--ink);
+    }
+    .arx-cap-head {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.45rem;
+    }
+    .arx-cap-fig {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      background: var(--ink);
+      padding: 0.1rem 0.42rem;
+      border-radius: 2px;
+    }
+    .arx-cap-title { font-size: 0.86rem; color: var(--ink); }
+    .arx-cap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      padding: 0.4rem 0;
+      border-top: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 0.4rem;
+    }
+    @media (max-width: 680px) { .arx-cap-grid { grid-template-columns: 1fr; } }
+    .arx-cap-k {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--ink-3);
+      margin-right: 0.35rem;
+      letter-spacing: 0.04em;
+    }
+    .arx-cap-v {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .arx-cap-ops { font-size: 0.76rem; color: var(--ink-2); line-height: 1.45; }
+
+    /* Act 1 Clickable [?] Metric Badges & Evaluation Pipeline Explainer */
+    .act-head-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+    .explain-toggle-btn {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: #FFF7ED;
+      color: #C2410C;
+      border: 1px solid #FDBA74;
+      border-radius: 2px;
+      padding: 0.3rem 0.65rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .explain-toggle-btn:hover, .explain-toggle-btn.open {
+      background: var(--amber);
+      color: #FFFFFF;
+      border-color: var(--amber);
+    }
+    .metric-chip {
+      display: inline-flex;
+      align-items: stretch;
+    }
+    .metric-chip > .p-btn {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      border-right: none;
+    }
+    .q-btn {
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      background: #FFF7ED;
+      color: #C2410C;
+      border: 1px solid #FDBA74;
+      border-radius: 2px;
+      padding: 0.1rem 0.32rem;
+      cursor: pointer;
+      line-height: 1.25;
+      transition: background 80ms ease, color 80ms ease;
+    }
+    .metric-chip > .q-btn {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+      padding: 0.24rem 0.34rem;
+      border-color: var(--rule);
+      background: var(--paper-sub);
+      color: var(--cobalt);
+    }
+    .q-btn:hover, .metric-chip > .q-btn:hover, .q-btn.active {
+      background: var(--amber);
+      color: #FFFFFF;
+      border-color: var(--amber);
+    }
+    .evo-stat-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.55rem;
+    }
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      background: #FFFFFF;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      padding: 0.18rem 0.38rem;
+      color: var(--ink);
+    }
+    .stat-chip .sk { color: var(--ink-2); }
+    .stat-chip .sv { font-weight: 600; color: var(--ink); }
+    .metrics-explainer {
+      display: none;
+      margin-top: 0.95rem;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-top: 3px solid var(--cobalt);
+      border-radius: 2px;
+      padding: 0.85rem;
+    }
+    .metrics-explainer.open { display: block; }
+    .mx-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 0.65rem;
+    }
+    .mx-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #FFFFFF;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+    }
+    .eval-node { cursor: pointer; }
+    .eval-node:hover { opacity: 1 !important; }
+    .mx-card {
+      margin-top: 0.7rem;
+      padding: 0.75rem;
+      background: var(--paper-sub);
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+    }
+    .mx-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.45rem;
+    }
+    .mx-badge {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.12rem 0.42rem;
+      border: 1px solid;
+      border-radius: 2px;
+    }
+    .mx-formula {
+      background: #16181D;
+      color: #4ADE80;
+      padding: 0.45rem 0.65rem;
+      border-radius: 2px;
+      font-size: 0.74rem;
+      overflow-x: auto;
+      margin-bottom: 0.6rem;
+    }
+    .mx-cols {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 0.85rem;
+    }
+    @media (max-width: 780px) { .mx-cols { grid-template-columns: 1fr; } }
+    .mx-p { margin: 0 0 0.45rem; font-size: 0.8rem; color: var(--ink); line-height: 1.5; }
+    .mx-caveat {
+      margin: 0 0 0.5rem;
+      font-size: 0.77rem;
+      color: var(--ink-2);
+      background: #FFFBEB;
+      border-left: 3px solid #D97706;
+      padding: 0.4rem 0.55rem;
+      line-height: 1.45;
+    }
+    .mx-cur {
+      font-size: 0.73rem;
+      color: var(--ink);
+      background: #FFFFFF;
+      border: 1px solid var(--rule);
+      padding: 0.35rem 0.5rem;
+      border-radius: 2px;
+    }
+    .mx-bench {
+      background: #FFFFFF;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      padding: 0.55rem 0.65rem;
+    }
+    .mx-bar-row {
+      display: grid;
+      grid-template-columns: 122px 1fr 76px 76px;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      margin-bottom: 0.34rem;
+    }
+    @media (max-width: 560px) { .mx-bar-row { grid-template-columns: 100px 1fr 64px; } .mx-bar-note { display: none; } }
+    .mx-bar-row.is-ref { font-weight: 700; color: var(--amber); }
+    .mx-bar-lbl { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mx-bar-row.is-ref .mx-bar-lbl { color: var(--amber); }
+    .mx-bar-track { height: 7px; background: #E2E8F0; border-radius: 1px; overflow: hidden; }
+    .mx-bar-fill { height: 100%; border-radius: 1px; }
+    .mx-bar-val { text-align: right; color: var(--ink); font-weight: 600; }
+    .mx-bar-note { color: var(--ink-3); font-size: 0.64rem; text-align: right; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -553,7 +799,7 @@
             <div class="telem-cell"><div class="telem-k">Status</div><div class="telem-v" id="tel-status">—</div></div>
             <div class="telem-cell"><div class="telem-k">Math / FPU</div><div class="telem-v" id="tel-math">INT8 · 0 FLOPS</div></div>
             <div class="telem-cell"><div class="telem-k">386 RAM<span class="tip" tabindex="0" data-tip="Peak 386 runtime RAM (INT8/NF4 weights + static activation pool) out of the 8 MB MS-DOS / CWSDPMI budget.">[?]</span></div><div class="telem-v" id="tel-ram">—</div><div style="height:3px;background:#20232A;margin-top:3px;"><div id="tel-ram-fill" style="height:100%;width:0%;background:var(--green);"></div></div></div>
-            <div class="telem-cell"><div class="telem-k">FID / Sim / P(Pers)<span class="tip" tabindex="0" data-tip="FID: ResNet18 Fréchet Distance vs real Persian photos (lower is better). Sim %: ResNet18 cosine similarity (higher is better). P(Pers): ViT Persian breed score.">[?]</span></div><div class="telem-v" id="tel-fid">—</div></div>
+            <div class="telem-cell"><div class="telem-k">FID / Sim / P(Pers)<span class="tip" id="deck-metrics-q" tabindex="0" style="cursor:pointer;color:var(--amber);" data-tip="Click to open the full Evaluation Pipeline Diagram & Formulas in Act I. FID (lower is better), Sim % (higher), ViT P(Persian) (higher).">[?]</span></div><div class="telem-v" id="tel-fid">—</div></div>
           </div>
 
           <div class="scrubber-panel">
@@ -597,10 +843,17 @@
 
     <!-- ACT 1: EVOLUTION TIME MACHINE -->
     <section class="act" id="evolution">
-      <div class="act-kicker">Act I · Hillclimbing Log</div>
-      <h2>Same Seed, Nineteen+ Generations</h2>
+      <div class="act-head-row">
+        <div>
+          <div class="act-kicker">Act I · Hillclimbing Log</div>
+          <h2>Same Seed, Nineteen+ Generations</h2>
+        </div>
+        <button class="explain-toggle-btn" id="toggle-metrics-explainer" aria-expanded="false" aria-controls="metrics-explainer">
+          <span>How are these metrics computed?</span><span>[?]</span>
+        </button>
+      </div>
       <p class="act-lead">
-        From 125 KB blurry blobs in <code>v1</code> to GAN-sharpened 64&times;64 portraits in <code>v19</code> and beyond — every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against the 386 INT8 C engine.
+        From 125 KB blurry blobs in <code>v1</code> to GAN-sharpened 64&times;64 portraits in <code>v19</code> and native Rectified Flow in <code>v20+</code> — every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against the 386 INT8 C engine, or click any <code>[?]</code> to inspect the evaluation math.
       </p>
 
       <div class="paper-box">
@@ -629,24 +882,42 @@
               <span class="split-tag" style="left:6px;color:#8FB4FF;">PyTorch FP32</span>
               <span class="split-tag" style="right:6px;color:#4AE57B;">386 INT8 C</span>
             </div>
-            <p class="mono" id="evo-stats" style="font-size:0.74rem;color:var(--ink-2);margin:0.5rem 0 0;"></p>
+            <div class="evo-stat-bar" id="evo-stats"></div>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:0.75rem;">
             <p id="evo-notes" style="margin:0;color:var(--ink);"></p>
             <div class="row" style="justify-content:space-between;">
-              <span class="mono" style="font-size:0.72rem;color:var(--ink-2);">Metric Trajectory (click point to inspect)</span>
-              <div class="row" id="chart-btns">
-                <button class="p-btn active" data-m="c_int8_fid" title="ResNet18 Fréchet Distance vs real Persian photos (lower is better)">FID ↓</button>
-                <button class="p-btn" data-m="c_int8_aligned_fid" title="Canonical eye-nose aligned FID vs purified Persian photos (lower is better)">Aligned FID ↓</button>
-                <button class="p-btn" data-m="c_int8_sim" title="Mean ResNet18 cosine similarity % vs real Persian photos (higher is better)">Sim % ↑</button>
-                <button class="p-btn" data-m="c_int8_vit_persian" title="Pretrained ViT Persian breed probability % (higher is better)">P(Persian) ↑</button>
-                <button class="p-btn" data-m="c_int8_lap_var" title="High-frequency Laplacian variance sharpness (higher = crisper fur/whiskers)">Sharpness ↑</button>
+              <span class="mono" style="font-size:0.72rem;color:var(--ink-2);">Metric Trajectory (click point to inspect · click <strong>[?]</strong> for math)</span>
+              <div class="row" id="chart-btns" style="gap:0.35rem;">
+                <span class="metric-chip">
+                  <button class="p-btn active" data-m="c_int8_fid">386 INT8 FID ↓</button>
+                  <button class="q-btn" data-explain="fid" title="How 386 INT8 FID is computed">[?]</button>
+                </span>
+                <span class="metric-chip">
+                  <button class="p-btn" data-m="c_int8_aligned_fid">Aligned FID ↓</button>
+                  <button class="q-btn" data-explain="aligned_fid" title="How Aligned FID is computed">[?]</button>
+                </span>
+                <span class="metric-chip">
+                  <button class="p-btn" data-m="c_int8_sim">Persian Sim % ↑</button>
+                  <button class="q-btn" data-explain="sim" title="How Persian Cosine Similarity % is computed">[?]</button>
+                </span>
+                <span class="metric-chip">
+                  <button class="p-btn" data-m="c_int8_vit_persian">ViT P(Persian) ↑</button>
+                  <button class="q-btn" data-explain="vit_persian" title="How ViT P(Persian) is computed">[?]</button>
+                </span>
+                <span class="metric-chip">
+                  <button class="p-btn" data-m="c_int8_lap_var">Sharpness ↑</button>
+                  <button class="q-btn" data-explain="lap_var" title="How Laplacian Sharpness & 2x2 Ratio are computed">[?]</button>
+                </span>
               </div>
             </div>
             <svg id="hc-chart" viewBox="0 0 560 190" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
         </div>
+
+        <!-- Collapsible Detailed Metrics Explainer + Publication-Grade Evaluation Pipeline SVG -->
+        <div class="metrics-explainer" id="metrics-explainer"></div>
       </div>
     </section>
 
@@ -715,22 +986,22 @@
         <div class="spec-item"><h3>NF4-blk36 Packing</h3><p>4-bit block-wise codebook packing stores 9M+ parameters inside ~5.5 MB RAM, decoded on the fly in pure integer C.</p></div>
       </div>
 
-      <details class="arch-details">
-        <summary>Inspect Model Architecture Diagram (v1 – v24)</summary>
+      <details class="arch-details" id="arch-details">
+        <summary>Inspect Model Architecture Figures (v1 – v24 · Interactive arXiv Vector Schematics)</summary>
         <div class="arch-body">
-          <div class="row" style="justify-content:space-between;margin-top:0.65rem;">
+          <div class="row" style="justify-content:space-between;margin-top:0.65rem;gap:0.5rem;">
             <div class="row" id="arch-family-btns">
               <button class="p-btn" data-fam="v1">v1 (118K)</button>
               <button class="p-btn" data-fam="v2">v2–v5 (841K)</button>
-              <button class="p-btn" data-fam="v6">v6–v11 (1.6M–2.8M)</button>
-              <button class="p-btn" data-fam="v12">v12–v19 (5.5M Q4.11)</button>
+              <button class="p-btn" data-fam="v6">v6–v11 (1.6–2.8M)</button>
+              <button class="p-btn" data-fam="v12">v12–v19 (5.6M ESRGAN)</button>
               <button class="p-btn active" data-fam="v20">v20–v23 (9.3M NF4 RF)</button>
               <button class="p-btn" data-fam="v24">v24 (Latent DiT+VAE)</button>
             </div>
             <span class="mono" id="arch-summary" style="font-size:0.72rem;color:var(--ink-2);"></span>
           </div>
-          <svg id="arch-svg" viewBox="0 0 860 220" preserveAspectRatio="xMidYMid meet"></svg>
-          <div class="mono" id="arch-detail" style="margin-top:0.5rem;padding:0.45rem 0.65rem;background:var(--paper);border:1px solid var(--rule);font-size:0.74rem;color:var(--ink);">Click or hover any block to inspect tensor dimensions, precision, ops, and static buffer.</div>
+          <svg id="arch-svg" viewBox="0 0 980 430" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="arx-caption" id="arch-caption">Hover or click any tensor slab, trapezoid, attention diamond, prism, or micro-block inset to inspect exact dimensions, bit-width, ops, and static RAM buffer.</div>
         </div>
       </details>
     </section>
@@ -778,6 +1049,7 @@
     </footer>
   </div>
 
+  <script src="diagrams.js?v=1"></script>
   <script>
     (function () {
       const BAYER = [0, 2, 3, 1];
@@ -1219,6 +1491,10 @@
             document.getElementById('tel-fid').textContent = `${it.c_int8_fid.toFixed(1)} / ${it.c_int8_sim.toFixed(1)}%${vp}`;
           } else {
             document.getElementById('tel-fid').textContent = '—';
+          }
+          if (window.PersianDiagrams) {
+            const vm = m.url && m.url.match(/persian_(v\d+)\.bin/);
+            if (vm) selectArchFamily(window.PersianDiagrams.famForVersion(vm[1]));
           }
           if (pendingLoadResolve) { const r = pendingLoadResolve; pendingLoadResolve = null; r(m); }
           return;
@@ -1678,7 +1954,72 @@
         }
       });
 
-      /* ACT 1: EVOLUTION TIME MACHINE + SPLIT LENS + CHART */
+      /* ACT 1: EVOLUTION TIME MACHINE + SPLIT LENS + CHART + METRICS EXPLAINER */
+      let explainerOpen = false;
+      let activeExplainKey = 'fid';
+
+      function syncExplainerToggleBtn() {
+        const btn = document.getElementById('toggle-metrics-explainer');
+        const box = document.getElementById('metrics-explainer');
+        if (btn) {
+          btn.classList.toggle('open', explainerOpen);
+          btn.setAttribute('aria-expanded', explainerOpen ? 'true' : 'false');
+        }
+        if (box) box.classList.toggle('open', explainerOpen);
+        document.querySelectorAll('.q-btn[data-explain]').forEach(q => {
+          q.classList.toggle('active', explainerOpen && q.dataset.explain === activeExplainKey);
+        });
+      }
+
+      function openMetricExplainer(metricKey, scrollIntoView) {
+        if (metricKey === null) {
+          explainerOpen = false;
+          syncExplainerToggleBtn();
+          return;
+        }
+        activeExplainKey = metricKey || activeExplainKey || 'fid';
+        explainerOpen = true;
+        const box = document.getElementById('metrics-explainer');
+        if (window.PersianDiagrams && box) {
+          window.PersianDiagrams.renderMetricExplainer(
+            box,
+            activeExplainKey,
+            iters[evoIdx] || null,
+            (nextKey) => openMetricExplainer(nextKey, false)
+          );
+        }
+        syncExplainerToggleBtn();
+        if (scrollIntoView && box) {
+          box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      const toggleExplBtn = document.getElementById('toggle-metrics-explainer');
+      if (toggleExplBtn) {
+        toggleExplBtn.addEventListener('click', () => {
+          if (explainerOpen) {
+            openMetricExplainer(null, false);
+          } else {
+            const keyMap = {
+              c_int8_fid: 'fid',
+              c_int8_aligned_fid: 'aligned_fid',
+              c_int8_sim: 'sim',
+              c_int8_vit_persian: 'vit_persian',
+              c_int8_lap_var: 'lap_var'
+            };
+            openMetricExplainer(keyMap[chartMetric] || 'fid', true);
+          }
+        });
+      }
+
+      const deckQ = document.getElementById('deck-metrics-q');
+      if (deckQ) {
+        deckQ.addEventListener('click', () => {
+          openMetricExplainer('fid', false);
+          document.getElementById('evolution').scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+
       function renderEvolution() {
         if (!iters.length) return;
         const it = iters[evoIdx];
@@ -1687,16 +2028,39 @@
         document.getElementById('evo-slider').value = evoIdx;
         document.getElementById('split-c').src = it.c_int8_img || `out/${ver}_c_int8.png`;
         document.getElementById('split-pt').src = it.pytorch_img || `out/${ver}_pytorch.png`;
+
         const cFid = it.c_int8_fid != null ? it.c_int8_fid.toFixed(1) : '—';
+        const cAfid = it.c_int8_aligned_fid != null ? it.c_int8_aligned_fid.toFixed(1) : null;
         const cSim = it.c_int8_sim != null ? it.c_int8_sim.toFixed(1) + '%' : '—';
-        const pFid = it.persian_fid != null ? it.persian_fid.toFixed(1) : '—';
-        document.getElementById('evo-stats').textContent = `${ver} · 386 INT8 FID ${cFid} · Sim ${cSim} · FP32 FID ${pFid} · ${it.bin_kb} KB BIN · ~${it.ram_kb} KB RAM`;
+        const cVit = it.c_int8_vit_persian != null ? it.c_int8_vit_persian.toFixed(1) + '%' : null;
+        const cLap = it.c_int8_lap_var != null ? it.c_int8_lap_var.toFixed(4) : null;
+        const cRat = it.c_int8_2x2_ratio != null ? it.c_int8_2x2_ratio.toFixed(3) : null;
+
+        const chips = [
+          `<span class="stat-chip"><span class="sk">FID</span><span class="sv">${esc(cFid)}</span><button class="q-btn" data-explain="fid" title="Explain ResNet18 FID">[?]</button></span>`,
+          cAfid ? `<span class="stat-chip"><span class="sk">Aligned FID</span><span class="sv">${esc(cAfid)}</span><button class="q-btn" data-explain="aligned_fid" title="Explain Aligned FID">[?]</button></span>` : '',
+          `<span class="stat-chip"><span class="sk">Sim</span><span class="sv">${esc(cSim)}</span><button class="q-btn" data-explain="sim" title="Explain Persian Cosine Similarity %">[?]</button></span>`,
+          cVit ? `<span class="stat-chip"><span class="sk">ViT P(Pers)</span><span class="sv">${esc(cVit)}</span><button class="q-btn" data-explain="vit_persian" title="Explain ViT P(Persian) breed score">[?]</button></span>` : '',
+          cLap ? `<span class="stat-chip"><span class="sk">Sharp</span><span class="sv">${esc(cLap)}</span><button class="q-btn" data-explain="lap_var" title="Explain 3x3 Laplacian Sharpness">[?]</button></span>` : '',
+          cRat ? `<span class="stat-chip"><span class="sk">2×2</span><span class="sv">${esc(cRat)}</span><button class="q-btn" data-explain="ratio_2x2" title="Explain 2x2 Staircase Ratio">[?]</button></span>` : '',
+          `<span class="stat-chip"><span class="sk">BIN</span><span class="sv">${esc(it.bin_kb)} KB</span></span>`,
+          `<span class="stat-chip"><span class="sk">RAM</span><span class="sv">~${esc(it.ram_kb)} KB</span></span>`
+        ].filter(Boolean);
+
+        const statsEl = document.getElementById('evo-stats');
+        statsEl.innerHTML = chips.join('');
+        statsEl.querySelectorAll('.q-btn[data-explain]').forEach(btn => {
+          btn.addEventListener('click', () => openMetricExplainer(btn.dataset.explain, true));
+        });
+
         document.getElementById('evo-notes').textContent = `${it.title ? it.title + ': ' : ''}${it.notes || ''}`;
         const loadBtn = document.getElementById('load-in-bench-btn');
         const hasBin = Array.from(modelSelect.options).some(o => o.value === `models/persian_${ver}.bin`);
         loadBtn.disabled = !hasBin;
         loadBtn.textContent = hasBin ? 'Load in Bench ↑' : 'Archive only (no .bin)';
         renderChart();
+        if (explainerOpen) openMetricExplainer(activeExplainKey, false);
+        else syncExplainerToggleBtn();
       }
 
       function renderChart() {
@@ -1793,6 +2157,22 @@
           chartMetric = b.dataset.m;
           document.querySelectorAll('#chart-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
           renderChart();
+          if (explainerOpen) {
+            const keyMap = {
+              c_int8_fid: 'fid',
+              c_int8_aligned_fid: 'aligned_fid',
+              c_int8_sim: 'sim',
+              c_int8_vit_persian: 'vit_persian',
+              c_int8_lap_var: 'lap_var'
+            };
+            if (keyMap[chartMetric]) openMetricExplainer(keyMap[chartMetric], false);
+          }
+        });
+      });
+      document.querySelectorAll('#chart-btns .q-btn[data-explain]').forEach(q => {
+        q.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openMetricExplainer(q.dataset.explain, true);
         });
       });
 
@@ -1840,116 +2220,25 @@
       document.getElementById('n-x').addEventListener('input', updateNeuron);
       updateNeuron();
 
-      /* Interactive Model Architecture Diagram (v1 - v24) */
-      const ARCH_FAMILIES = {
-        v1: {
-          summary: '3-Level Tiny U-Net · 118K INT8 · 20-step DDIM · 125 KB BIN',
-          nodes: [
-            { x: 18, y: 78, w: 92, h: 58, t: 'Input', s: '32x32x3', p: 'Q8.8', op: 'Irwin-Hall PRNG', buf: 'buf_x' },
-            { x: 132, y: 40, w: 112, h: 56, t: 'Enc 1 (32x32)', s: '3->16->16', p: 'INT8', op: 'Conv3x3+BN+ReLU6', buf: 'buf_s1 (32KB)' },
-            { x: 266, y: 80, w: 112, h: 56, t: 'Enc 2 (16x16)', s: '16->32->32', p: 'INT8', op: 'AvgPool2 + Conv3x3', buf: 'buf_s2 (16KB)' },
-            { x: 400, y: 120, w: 112, h: 56, t: 'Bottleneck 8x8', s: '32->64->64', p: 'INT8', op: 'Conv3x3+ReLU6', buf: 'buf_a/b' },
-            { x: 534, y: 80, w: 112, h: 56, t: 'Dec 2 (16x16)', s: '96->32->32', p: 'INT8', op: 'Nearest2x + Skip', buf: 'buf_a/b' },
-            { x: 668, y: 40, w: 100, h: 56, t: 'Dec 1 (32x32)', s: '48->16->3', p: 'INT8', op: 'Nearest2x + OutConv', buf: 'buf_eps' }
-          ]
-        },
-        v2: {
-          summary: '4-Level U-Net · 841K INT8 · 30-step DDIM · 817 KB BIN',
-          nodes: [
-            { x: 16, y: 78, w: 86, h: 56, t: 'Input', s: '32x32x3', p: 'Q8.8', op: 'Irwin-Hall PRNG', buf: 'buf_x' },
-            { x: 120, y: 34, w: 108, h: 54, t: 'Enc 1 (32x32)', s: '3->24->24', p: 'INT8', op: 'Conv3x3+BN+ReLU6', buf: 'buf_s1' },
-            { x: 246, y: 76, w: 108, h: 54, t: 'Enc 2 (16x16)', s: '24->48->48', p: 'INT8', op: 'AvgPool2 + Conv3x3', buf: 'buf_s2' },
-            { x: 372, y: 118, w: 108, h: 54, t: 'Enc 3 + Bot 4x4', s: '96->128', p: 'INT8', op: '4x4 Global RF', buf: 'buf_s3, buf_a' },
-            { x: 498, y: 76, w: 108, h: 54, t: 'Dec 3..2', s: '224->96->48', p: 'INT8', op: 'Nearest2x + Skips', buf: 'buf_a/b' },
-            { x: 624, y: 34, w: 108, h: 54, t: 'Dec 1 + Out', s: '72->24->3', p: 'INT8', op: 'Conv3x3 + DDIM', buf: 'buf_eps' }
-          ]
-        },
-        v6: {
-          summary: 'Residual U-Net + CFG + 4x4 Self-Attn · 1.6M–2.8M INT8',
-          nodes: [
-            { x: 16, y: 78, w: 90, h: 56, t: 'Input + CFG', s: '32x32x3', p: 'Q8.8', op: '2x Pass (Cond/Uncond)', buf: 'buf_x, buf_eps_u' },
-            { x: 124, y: 36, w: 114, h: 54, t: 'Enc 1..3', s: '48->96->160', p: 'INT8', op: 'Conv3x3 + Residual', buf: 'buf_s1..s3' },
-            { x: 256, y: 108, w: 124, h: 58, t: 'Bot 4x4 + Attn', s: '256ch (16 tok)', p: 'INT8', op: '4x4 EXP_LUT MHSA', buf: 'q/k/v_buf' },
-            { x: 398, y: 36, w: 114, h: 54, t: 'Dec 3..1', s: '256->160->48', p: 'INT8', op: 'Nearest2x + Residual', buf: 'buf_a/b' },
-            { x: 530, y: 78, w: 110, h: 56, t: 'Out + CFG Mix', s: '48->3', p: 'INT8', op: 'eu + w*(ec-eu)', buf: 'buf_eps' }
-          ]
-        },
-        v12: {
-          summary: '8 MB U-Net + 4x4/8x8 Attn + 64x64 ESRGAN-386 · 5.5M Q4.11',
-          nodes: [
-            { x: 14, y: 78, w: 90, h: 56, t: 'Input 32x32', s: '32x32x3', p: 'Q4.11', op: '50-step DDIM + CFG', buf: 'buf_x' },
-            { x: 120, y: 34, w: 112, h: 54, t: 'Enc 1..3', s: '64->128->224', p: 'INT8', op: 'Conv3x3 + Residual', buf: 'buf_s1..s3' },
-            { x: 248, y: 112, w: 124, h: 56, t: '4x4 + 8x8 Attn', s: '352ch / 224ch', p: 'INT8', op: 'EXP_LUT Single-Div', buf: 'attn_scratch' },
-            { x: 388, y: 34, w: 112, h: 54, t: 'Dec 3..1 + Out', s: '224->64->3', p: 'INT8', op: 'Residual + Q4.11', buf: 'buf_a/b' },
-            { x: 518, y: 78, w: 148, h: 58, t: 'ESRGAN386-64', s: '32x32 -> 64x64', p: 'INT8', op: '5x Res + PixelShuffle2x', buf: 'buf_a/b (512KB)' },
-            { x: 684, y: 78, w: 110, h: 58, t: 'VGA Mode 13h', s: '64x64x3', p: '6-bit', op: 'Median-Cut 256+Bayer', buf: '0xA0000' }
-          ]
-        },
-        v20: {
-          summary: 'Native 64x64 Space-to-Depth RF ADM-U-Net + NF4-blk36 (9.3M)',
-          nodes: [
-            { x: 14, y: 76, w: 102, h: 58, t: 'PixelUnshuffle', s: '64x64x3->32x32x12', p: 'INT16', op: '2x2 Space-to-Depth', buf: 'buf_x (24KB)' },
-            { x: 132, y: 34, w: 122, h: 56, t: 'ADM Enc 1..3', s: '64->128->224', p: 'NF4-blk36', op: 'GN+SiLU+AdaGN', buf: 'g_pool + skips' },
-            { x: 270, y: 112, w: 124, h: 58, t: '4-Head MHSA', s: '8x8 & 4x4 (d=128)', p: 'INT8', op: 'EXP_LUT + Unclamped', buf: 'attn_buf' },
-            { x: 410, y: 34, w: 122, h: 56, t: 'ADM Dec 3..1', s: '352->224->64', p: 'NF4-blk36', op: 'Bilinear2x + AdaGN', buf: 'g_pool' },
-            { x: 548, y: 76, w: 116, h: 58, t: 'Heun ODE + PS2', s: '32x32x12->64x64x3', p: 'INT16', op: '25-step RF (0 sing.)', buf: 'buf_out64' },
-            { x: 680, y: 76, w: 124, h: 58, t: 'LateESRGAN128', s: '64->128 (opt)', p: 'INT8', op: 'PixelShuffle2x+Skip', buf: 'g_pool (reused)' }
-          ]
-        },
-        v24: {
-          summary: '11-Block 16x16x4 Latent RF DiT + 375 KB f=4 GAN-VAE (5.3 MB)',
-          nodes: [
-            { x: 16, y: 76, w: 106, h: 58, t: 'Latent Patchify', s: '16x16x4 -> 64x16', p: 'INT16', op: 'PS2 Unshuffle + Pos', buf: 'z_buf (4KB)' },
-            { x: 140, y: 76, w: 124, h: 58, t: 'AdaLN-Single', s: '64 -> 192 -> 6*192', p: 'INT8', op: 'Shared t_emb + Bias', buf: 'adaln_buf' },
-            { x: 282, y: 40, w: 144, h: 64, t: '11x DiT Blocks', s: 'N=64, d=192, 3H', p: 'INT8', op: 'RMSNorm+MHSA+GELU', buf: 'tok_a/b (24KB)' },
-            { x: 444, y: 76, w: 114, h: 58, t: 'Unpatch + Heun', s: '64x192 -> 16x16x4', p: 'INT16', op: 'RF ODE in Latent', buf: 'z_buf' },
-            { x: 576, y: 76, w: 130, h: 58, t: 'f=4 GAN-VAE Dec', s: '16x16x4 -> 64x64x3', p: 'INT8/16', op: 'GN+SiLU+Bilinear2x', buf: 'g_pool (375KB)' },
-            { x: 724, y: 76, w: 106, h: 58, t: '128x128 Strip', s: '64->128 (opt)', p: 'INT8', op: 'LateESRGAN128', buf: 'g_pool' }
-          ]
+      /* Interactive arXiv-Paper-Grade Model Architecture Figures (v1 - v24) via diagrams.js */
+      function selectArchFamily(fam) {
+        const target = (window.PersianDiagrams && window.PersianDiagrams.ARCH_FIGURES[fam]) ? fam : 'v20';
+        document.querySelectorAll('#arch-family-btns .p-btn').forEach(x => {
+          x.classList.toggle('active', x.dataset.fam === target);
+        });
+        if (window.PersianDiagrams) {
+          window.PersianDiagrams.renderArchFigure(
+            document.getElementById('arch-svg'),
+            document.getElementById('arch-caption'),
+            document.getElementById('arch-summary'),
+            target
+          );
         }
-      };
-
-      function renderArchDiagram(fam) {
-        const cfg = ARCH_FAMILIES[fam] || ARCH_FAMILIES.v20;
-        document.getElementById('arch-summary').textContent = cfg.summary;
-        const svgEl = document.getElementById('arch-svg');
-        let s = '<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C8494"/></marker></defs>';
-        cfg.nodes.forEach((n, i) => {
-          if (i > 0) {
-            const p = cfg.nodes[i - 1];
-            s += `<line x1="${p.x + p.w}" y1="${p.y + p.h / 2}" x2="${n.x - 2}" y2="${n.y + n.h / 2}" stroke="#7C8494" stroke-width="1.5" marker-end="url(#arr)"/>`;
-          }
-        });
-        cfg.nodes.forEach((n, i) => {
-          const fill = n.p.includes('NF4') ? '#EEF2FF' : (n.p.includes('INT16') ? '#FEF2F2' : '#F6F7F9');
-          const stroke = n.p.includes('NF4') ? '#1D4ED8' : (n.p.includes('INT16') ? '#D94826' : '#5A6270');
-          s += `<g class="arch-node${i === 0 ? ' active' : ''}" data-idx="${i}">`;
-          s += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
-          s += `<text x="${n.x + n.w / 2}" y="${n.y + 20}" text-anchor="middle" fill="#111318" font-size="10" font-weight="600" font-family="IBM Plex Sans, sans-serif">${esc(n.t)}</text>`;
-          s += `<text x="${n.x + n.w / 2}" y="${n.y + 35}" text-anchor="middle" fill="#5A6270" font-size="8.5" font-family="IBM Plex Mono, monospace">${esc(n.s)}</text>`;
-          s += `<text x="${n.x + n.w / 2}" y="${n.y + 48}" text-anchor="middle" fill="${stroke}" font-size="8" font-weight="600" font-family="IBM Plex Mono, monospace">${esc(n.p)}</text>`;
-          s += `</g>`;
-        });
-        svgEl.innerHTML = s;
-        const showNode = (idx) => {
-          const n = cfg.nodes[idx];
-          svgEl.querySelectorAll('.arch-node').forEach((g, gi) => g.classList.toggle('active', gi === idx));
-          document.getElementById('arch-detail').textContent = `${n.t} | Shape: ${n.s} | Precision: ${n.p} | Ops: ${n.op} | Buffer: ${n.buf}`;
-        };
-        showNode(0);
-        svgEl.querySelectorAll('.arch-node').forEach(g => {
-          const idx = Number(g.dataset.idx);
-          g.addEventListener('mouseenter', () => showNode(idx));
-          g.addEventListener('click', () => showNode(idx));
-        });
       }
       document.querySelectorAll('#arch-family-btns .p-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          document.querySelectorAll('#arch-family-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
-          renderArchDiagram(b.dataset.fam);
-        });
+        b.addEventListener('click', () => selectArchFamily(b.dataset.fam));
       });
-      renderArchDiagram('v20');
+      selectArchFamily('v20');
 
       /* Data Hydration */
       async function loadMetrics() {
@@ -1978,6 +2267,9 @@
           }
           renderEvolution();
           renderRamMap(iters[evoIdx]?.id || 'v19');
+          if (window.PersianDiagrams && iters[evoIdx]) {
+            selectArchFamily(window.PersianDiagrams.famForVersion(iters[evoIdx].id));
+          }
         } catch (_) {}
       }
 
