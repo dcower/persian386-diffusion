@@ -1,0 +1,19 @@
+{
+  "project": "PERSIAN386",
+  "target": "Intel 80386 (no FPU) / MS-DOS / 8 MB RAM / 32x32 RGB",
+  "iterations": [
+    {
+      "id": "v1",
+      "title": "3-Level Tiny U-Net (16→32→64, 8x8 bottleneck)",
+      "date": "2026-12-04",
+      "params": 118368,
+      "bin_kb": 124.9,
+      "ram_kb": 450,
+      "epochs": 800,
+      "final_loss": 0.0722,
+      "notes": "Baseline 3-level U-Net (11 Conv3x3 layers, 20-step DDIM, Oxford-IIIT Pet center crops). Proved end-to-end 386 INT8 pipeline with zero quantization collapse, but 8x8 bottleneck lacked global receptive field — outputs are blurry cat-colored blobs.",
+      "pytorch_img": "out/v1_pytorch.png",
+      "c_int8_img": "out/v1_c_int8.png"
+    }
+  ]
+}

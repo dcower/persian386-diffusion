@@ -23,6 +23,12 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
   - **Per-output-channel INT8 quantization**: `int8` weights with per-channel Q16.16 rescale factors and Q8.8 `int16` activations.
   - **Pure-integer Gaussian PRNG**: `xorshift32` + Irwin-Hall ($n=12$) on `[-128, 127]` yields exact mean $0$, $\sigma = 256$ ($1.0$ in Q8.8) with zero floats.
 
+## Hillclimbing Progress
+
+| Iter | Architecture | Params | `PERSIAN.BIN` | RAM | Epochs | Final Loss | Notes |
+|---|---|---|---|---|---|---|---|
+| **v1** | 3-Level Tiny U-Net (`16→32→64`, 8×8 bottleneck) | 118,368 | 124.9 KB | ~450 KB | 800 | 0.0722 | Baseline; proved zero-FPU INT8 pipeline, blurry blobs due to 8×8 bottleneck |
+
 ## Results
 
 ### 386 Pure-Integer INT8 C Engine (`persian386.c` + `PERSIAN.BIN`)

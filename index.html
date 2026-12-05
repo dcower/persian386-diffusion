@@ -356,16 +356,19 @@ wcl386 -3r -ox persian386.c -fe=PERSIAN.EXE</code></pre>
         }
         cardsEl.innerHTML = iters.map((it, i) => {
           const ver = it.version || it.id || ('v' + (i + 1));
+          const title = it.title ? ` — ${it.title}` : '';
           const loss = it.loss ?? it.final_loss ?? it.train_loss;
-          const size = it.model_size ?? it.size_kb ?? it.weights_kb;
+          const size = it.bin_kb ?? it.model_size ?? it.size_kb ?? it.weights_kb;
           const ram = it.ram_kb ?? it.ram;
+          const epochs = it.epochs;
           const qual = it.quality ?? it.score ?? it.fid;
           const notes = it.notes || it.description || '';
-          const torchImg = it.pytorch_img || it.torch_image || `out/${ver}_torch.png`;
-          const cImg = it.c_img || it.int8_image || `out/${ver}_c.png`;
+          const torchImg = it.pytorch_img || it.torch_image || `out/${ver}_pytorch.png`;
+          const cImg = it.c_int8_img || it.c_img || it.int8_image || `out/${ver}_c_int8.png`;
 
           const pills = [];
           if (loss != null) pills.push(`<span class="hc-pill">Loss: ${esc(typeof loss === 'number' ? loss.toFixed(4) : loss)}</span>`);
+          if (epochs != null) pills.push(`<span class="hc-pill">Epochs: ${esc(epochs)}</span>`);
           if (qual != null) pills.push(`<span class="hc-pill">Quality: ${esc(qual)}</span>`);
           if (size != null) pills.push(`<span class="hc-pill">Model: ${esc(size)}${typeof size === 'number' ? ' KB' : ''}</span>`);
           if (ram != null) pills.push(`<span class="hc-pill">RAM: ${esc(ram)}${typeof ram === 'number' ? ' KB' : ''}</span>`);
@@ -373,7 +376,7 @@ wcl386 -3r -ox persian386.c -fe=PERSIAN.EXE</code></pre>
           return `
             <div class="hc-card">
               <div class="hc-card-head">
-                <span class="hc-version">${esc(ver)}</span>
+                <span class="hc-version">${esc(ver)}${esc(title)}</span>
                 <div class="hc-pills">${pills.join('')}</div>
               </div>
               ${notes ? `<p class="hc-notes">${esc(notes)}</p>` : ''}
