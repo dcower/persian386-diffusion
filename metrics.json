@@ -27,6 +27,19 @@
       "notes": "4-level U-Net (15 Conv3x3 layers, 4x4 bottleneck for full 32x32 receptive field, 30-step DDIM, 2500 epochs). Clear step up in fluffy silhouettes and Persian coat colors, but unaligned full-body/mixed poses across 200 images still blur facial features (eyes/nose/ears).",
       "pytorch_img": "out/v2_pytorch.png",
       "c_int8_img": "out/v2_c_int8.png"
+    },
+    {
+      "id": "v3",
+      "title": "4-Level U-Net + Aligned Face Crops + Min-SNR-5",
+      "date": "2026-12-04",
+      "params": 841475,
+      "bin_kb": 816.6,
+      "ram_kb": 1201,
+      "epochs": 2000,
+      "final_loss": 0.0239,
+      "notes": "Same 386-friendly 4-level U-Net (816.6 KB PERSIAN.BIN, ~1.2 MB RAM) trained on 200 tightly aligned Persian cat face crops (100 Oxford-IIIT XML head bboxes + 100 trimap head crops) with 36→32 crop jitter, Min-SNR-5 loss weighting (0.0239 weighted / 0.0661 unweighted MSE), and EMA warmup. Breakthrough: unmistakable Persian cat faces with crisp eyes, flat noses, pointed ears, and fluffy cheeks!",
+      "pytorch_img": "out/v3_pytorch.png",
+      "c_int8_img": "out/v3_c_int8.png"
     }
   ]
 }
