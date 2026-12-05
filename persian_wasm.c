@@ -228,7 +228,8 @@ static void conv3x3_int8(
     const ConvLayer *l,
     int step_idx,
     int tb_offset,
-    int add_res
+    int add_res,
+    int relu6_max
 ) {
     int in_c = (int)l->in_c;
     int out_c = (int)l->out_c;
@@ -280,7 +281,7 @@ static void conv3x3_int8(
                 if (res_oc) val += (int32_t)res_oc[y * W + x];
                 if (l->has_relu6) {
                     if (val < 0) val = 0;
-                    else if (val > RELU6_MAX) val = RELU6_MAX;
+                    else if (val > relu6_max) val = relu6_max;
                 } else {
                     if (val < -32768) val = -32768;
                     else if (val > 32767) val = 32767;
@@ -376,6 +377,10 @@ static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, in
     static int16_t v_buf[128 * 16];
     static int16_t ctx_buf[128 * 16];
     int c_attn = (int)m->attn[0].out_c;
+    int q11 = (m->flags & 8u) ? 1 : 0;
+    int score_shift = q11 ? 14 : 11;
+    int diff_shift  = q11 ? 6  : 3;
+    int relu6_max   = q11 ? (6 * 2048) : RELU6_MAX;
 
     conv1x1_int8(x, q_buf, 16, &m->attn[0]);
     conv1x1_int8(x, k_buf, 16, &m->attn[1]);
@@ -385,15 +390,15 @@ static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, in
         int32_t scores[16], w[16], p[16];
         int32_t max_s = -2147483647, sum_w = 0;
         for (int j = 0; j < 16; j++) {
-            int32_t dot = 0;
+            int64_t dot = 0;
             for (int d = 0; d < c_attn; d++) {
-                dot += (int32_t)q_buf[d * 16 + i] * (int32_t)k_buf[d * 16 + j];
+                dot += (int64_t)q_buf[d * 16 + i] * (int64_t)k_buf[d * 16 + j];
             }
-            scores[j] = dot >> 11;
+            scores[j] = (int32_t)(dot >> score_shift);
             if (scores[j] > max_s) max_s = scores[j];
         }
         for (int j = 0; j < 16; j++) {
-            int32_t diff = (max_s - scores[j]) >> 3;
+            int32_t diff = (max_s - scores[j]) >> diff_shift;
             w[j] = (diff >= 256) ? 0 : (int32_t)EXP_LUT[diff];
             sum_w += w[j];
         }
@@ -413,40 +418,41 @@ static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, in
     for (int c = 0; c < C * 16; c++) {
         int32_t val = (int32_t)x[c] + (int32_t)tmp_out[c];
         if (val < 0) val = 0;
-        else if (val > RELU6_MAX) val = RELU6_MAX;
+        else if (val > relu6_max) val = relu6_max;
         x[c] = (int16_t)val;
     }
 }
 
 static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, int step, int tb_offset) {
     int res = (int)(m->flags & 1u);
+    int r6  = (m->flags & 8u) ? (6 * 2048) : RELU6_MAX;
     if (m->num_layers == 11) {
         /* 3-level v1 U-Net (32 -> 16 -> 8) */
         int c1 = (int)m->layers[1].out_c;
         int c2 = (int)m->layers[3].out_c;
         int c3 = (int)m->layers[5].out_c;
-        conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0);
-        conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res);
+        conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0, r6);
+        conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res, r6);
         avgpool2x2(buf_s1, buf_a, c1, 32, 32);
 
-        conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0);
-        conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res);
+        conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0, r6);
+        conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res, r6);
         avgpool2x2(buf_s2, buf_a, c2, 16, 16);
 
-        conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[4], step, tb_offset, 0);
-        conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[5], step, tb_offset, res);
+        conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[4], step, tb_offset, 0, r6);
+        conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[5], step, tb_offset, res, r6);
 
         upsample2x_nearest(buf_a, buf_b, c3, 8, 8);
         my_memcpy(buf_b + c3 * 16 * 16, buf_s2, (size_t)c2 * 16 * 16 * sizeof(int16_t));
-        conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[6], step, tb_offset, 0);
-        conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[7], step, tb_offset, res);
+        conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[6], step, tb_offset, 0, r6);
+        conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[7], step, tb_offset, res, r6);
 
         upsample2x_nearest(buf_b, buf_a, c2, 16, 16);
         my_memcpy(buf_a + c2 * 32 * 32, buf_s1, (size_t)c1 * 32 * 32 * sizeof(int16_t));
-        conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[8], step, tb_offset, 0);
-        conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[9], step, tb_offset, res);
+        conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[8], step, tb_offset, 0, r6);
+        conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[9], step, tb_offset, res, r6);
 
-        conv3x3_int8(buf_a, eps_out, 32, 32, &m->layers[10], step, tb_offset, 0);
+        conv3x3_int8(buf_a, eps_out, 32, 32, &m->layers[10], step, tb_offset, 0, r6);
         return;
     }
 
@@ -456,53 +462,58 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
     int c3 = (int)m->layers[5].out_c;
     int c4 = (int)m->layers[7].out_c;
 
-    conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res);
+    conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res, r6);
     avgpool2x2(buf_s1, buf_a, c1, 32, 32);
 
-    conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res, r6);
     avgpool2x2(buf_s2, buf_a, c2, 16, 16);
 
-    conv3x3_int8(buf_a, buf_b,  8, 8, &m->layers[4], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_s3, 8, 8, &m->layers[5], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b,  8, 8, &m->layers[4], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_s3, 8, 8, &m->layers[5], step, tb_offset, res, r6);
     avgpool2x2(buf_s3, buf_a, c3, 8, 8);
 
-    conv3x3_int8(buf_a, buf_b, 4, 4, &m->layers[6], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_a, 4, 4, &m->layers[7], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b, 4, 4, &m->layers[6], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_a, 4, 4, &m->layers[7], step, tb_offset, res, r6);
     if (m->flags & 2u) {
         bottleneck_attn_4x4(m, buf_a, buf_b, c4);
     }
 
     upsample2x_nearest(buf_a, buf_b, c4, 4, 4);
     my_memcpy(buf_b + c4 * 8 * 8, buf_s3, (size_t)c3 * 8 * 8 * sizeof(int16_t));
-    conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[8], step, tb_offset, 0);
-    conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[9], step, tb_offset, res);
+    conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[8], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[9], step, tb_offset, res, r6);
 
     upsample2x_nearest(buf_b, buf_a, c3, 8, 8);
     my_memcpy(buf_a + c3 * 16 * 16, buf_s2, (size_t)c2 * 16 * 16 * sizeof(int16_t));
-    conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[10], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[11], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[10], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[11], step, tb_offset, res, r6);
 
     upsample2x_nearest(buf_a, buf_b, c2, 16, 16);
     my_memcpy(buf_b + c2 * 32 * 32, buf_s1, (size_t)c1 * 32 * 32 * sizeof(int16_t));
-    conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[12], step, tb_offset, 0);
-    conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[13], step, tb_offset, res);
+    conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[12], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[13], step, tb_offset, res, r6);
 
-    conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[14], step, tb_offset, 0);
+    conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[14], step, tb_offset, 0, r6);
 }
 
 EXPORT("wasm_start")
 int16_t *wasm_start(uint32_t seed) {
     rng_state = seed ? seed : 1u;
+    int q11 = (g_model.flags & 8u) ? 1 : 0;
     for (int i = 0; i < 3 * 32 * 32; i++) {
-        buf_x[i] = rand_gauss_q88();
+        int16_t g = rand_gauss_q88();
+        buf_x[i] = q11 ? (int16_t)(g << 3) : g;
+        buf_x0[i] = g;
     }
-    return buf_x;
+    return buf_x0;
 }
 
 EXPORT("wasm_step")
 int16_t *wasm_step(uint32_t s) {
+    int q11 = (g_model.flags & 8u) ? 1 : 0;
+    int q_one = q11 ? 2048 : Q8_ONE;
     if (g_model.cfg_scale_q8 > 256) {
         unet_forward(&g_model, buf_x, buf_eps_u, (int)s, (int)g_model.ddim_steps);
         unet_forward(&g_model, buf_x, buf_eps,   (int)s, 0);
@@ -525,9 +536,9 @@ int16_t *wasm_step(uint32_t s) {
         int32_t ev = (int32_t)buf_eps[i];
         int32_t num = xv - (int32_t)(((int64_t)st->sqrt_om_a_t * ev) >> 16);
         int32_t x0  = (int32_t)(((int64_t)num * st->inv_sqrt_a_t) >> 16);
-        if (x0 < -Q8_ONE) x0 = -Q8_ONE;
-        else if (x0 > Q8_ONE) x0 = Q8_ONE;
-        buf_x0[i] = (int16_t)x0;
+        if (x0 < -q_one) x0 = -q_one;
+        else if (x0 > q_one) x0 = q_one;
+        buf_x0[i] = (int16_t)(q11 ? (x0 >> 3) : x0);
         if (is_last) {
             buf_x[i] = (int16_t)x0;
         } else {
@@ -543,18 +554,24 @@ int16_t *wasm_step(uint32_t s) {
 
 EXPORT("wasm_finish_sr")
 int16_t *wasm_finish_sr(void) {
-    if (!(g_model.flags & 4u)) return buf_x;
+    int q11 = (g_model.flags & 8u) ? 1 : 0;
+    int q_one = q11 ? 2048 : Q8_ONE;
+    int r6 = q11 ? (6 * 2048) : RELU6_MAX;
+    if (!(g_model.flags & 4u)) {
+        if (q11) { for (int i = 0; i < 3 * 32 * 32; i++) buf_x0[i] = buf_x[i] >> 3; return buf_x0; }
+        return buf_x;
+    }
     upsample2x_nearest(buf_x, buf_sr_in, 3, 32, 32);
-    conv3x3_int8(buf_sr_in, buf_a, 64, 64, &g_model.sr[0], 0, 0, 0);
-    conv3x3_int8(buf_a,     buf_b, 64, 64, &g_model.sr[1], 0, 0, 1);
-    conv3x3_int8(buf_b,     buf_a, 64, 64, &g_model.sr[2], 0, 0, 1);
-    conv3x3_int8(buf_a,     buf_b, 64, 64, &g_model.sr[3], 0, 0, 1);
-    conv3x3_int8(buf_b,     buf_a, 64, 64, &g_model.sr[4], 0, 0, 0);
+    conv3x3_int8(buf_sr_in, buf_a, 64, 64, &g_model.sr[0], 0, 0, 0, r6);
+    conv3x3_int8(buf_a,     buf_b, 64, 64, &g_model.sr[1], 0, 0, 1, r6);
+    conv3x3_int8(buf_b,     buf_a, 64, 64, &g_model.sr[2], 0, 0, 1, r6);
+    conv3x3_int8(buf_a,     buf_b, 64, 64, &g_model.sr[3], 0, 0, 1, r6);
+    conv3x3_int8(buf_b,     buf_a, 64, 64, &g_model.sr[4], 0, 0, 0, r6);
     for (int i = 0; i < 3 * 64 * 64; i++) {
         int32_t v = (int32_t)buf_sr_in[i] + (int32_t)buf_a[i];
-        if (v < -Q8_ONE) v = -Q8_ONE;
-        else if (v > Q8_ONE) v = Q8_ONE;
-        buf_sr_in[i] = (int16_t)v;
+        if (v < -q_one) v = -q_one;
+        else if (v > q_one) v = q_one;
+        buf_sr_in[i] = (int16_t)(q11 ? (v >> 3) : v);
     }
     return buf_sr_in;
 }

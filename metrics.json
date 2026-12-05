@@ -260,6 +260,24 @@
       "persian_sim": 82.17,
       "c_int8_fid": 332.71,
       "c_int8_sim": 77.55
+    },
+    {
+      "id": "v16",
+      "title": "8MB Max-Memory + Q4.11 High-Precision Activations (flags=15)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 5407174,
+      "bin_kb": 5445.9,
+      "ram_kb": 6748,
+      "epochs": 590,
+      "final_loss": 0.0474,
+      "notes": "8x finer fixed-point activation precision (Q4.11, Q_ONE=2048, RELU6_MAX=12288, flags=15) on our 5.4M-param 64->128->224->352 + 4x4 self-attention + 64ch 64x64 SR architecture, 50-step DDIM, cfg=2.50. Zero extra RAM (5445.9 KB PERSIAN.BIN, ~6748 KB total RAM inside 8 MB 386 budget).",
+      "pytorch_img": "out/v16_pytorch.png",
+      "c_int8_img": "out/v16_c_int8.png",
+      "persian_fid": 266.34,
+      "persian_sim": 82.3,
+      "c_int8_fid": 328.52,
+      "c_int8_sim": 77.47
     }
   ]
 }

@@ -282,7 +282,8 @@ static void conv3x3_int8(
     const ConvLayer *l,
     int step_idx,
     int tb_offset,
-    int add_res
+    int add_res,
+    int relu6_max
 ) {
     int oc, ic, y, x, ky, kx;
     int in_c = (int)l->in_c;
@@ -326,7 +327,7 @@ static void conv3x3_int8(
                 }
                 if (l->has_relu6) {
                     if (val < 0) val = 0;
-                    else if (val > RELU6_MAX) val = RELU6_MAX;
+                    else if (val > relu6_max) val = relu6_max;
                 } else {
                     if (val < -32768) val = -32768;
                     else if (val > 32767) val = 32767;
@@ -429,6 +430,10 @@ static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, in
     static int16_t ctx_buf[128 * 16];
     int i, j, d, c;
     int c_attn = (int)m->attn[0].out_c; /* 64 */
+    int q11 = (m->flags & 8u) ? 1 : 0;
+    int score_shift = q11 ? 14 : 11;
+    int diff_shift  = q11 ? 6  : 3;
+    int relu6_max   = q11 ? (6 * 2048) : RELU6_MAX;
 
     conv1x1_int8(x, q_buf, 16, &m->attn[0]);
     conv1x1_int8(x, k_buf, 16, &m->attn[1]);
@@ -442,15 +447,15 @@ static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, in
         int32_t sum_w = 0;
 
         for (j = 0; j < 16; j++) {
-            int32_t dot = 0;
+            int64_t dot = 0;
             for (d = 0; d < c_attn; d++) {
-                dot += (int32_t)q_buf[d * 16 + i] * (int32_t)k_buf[d * 16 + j];
+                dot += (int64_t)q_buf[d * 16 + i] * (int64_t)k_buf[d * 16 + j];
             }
-            scores[j] = dot >> 11; /* Q16.16 -> Q8.8 (>>8) * 1/8 (>>3) */
+            scores[j] = (int32_t)(dot >> score_shift);
             if (scores[j] > max_s) max_s = scores[j];
         }
         for (j = 0; j < 16; j++) {
-            int32_t diff = (max_s - scores[j]) >> 3; /* Q8.8 -> 1/32 units */
+            int32_t diff = (max_s - scores[j]) >> diff_shift;
             w[j] = (diff >= 256) ? 0 : (int32_t)EXP_LUT[diff];
             sum_w += w[j];
         }
@@ -474,7 +479,7 @@ static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, in
     for (c = 0; c < C * 16; c++) {
         int32_t val = (int32_t)x[c] + (int32_t)tmp_out[c];
         if (val < 0) val = 0;
-        else if (val > RELU6_MAX) val = RELU6_MAX;
+        else if (val > relu6_max) val = relu6_max;
         x[c] = (int16_t)val;
     }
 }
@@ -490,25 +495,26 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
     int c3 = (int)m->layers[5].out_c;
     int c4 = (int)m->layers[7].out_c;
     int res = (int)(m->flags & 1u);
+    int r6  = (m->flags & 8u) ? (6 * 2048) : RELU6_MAX;
 
     /* Encoder level 1 (32x32): 3 -> c1 -> c1 (s1) */
-    conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res);
+    conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res, r6);
     avgpool2x2(buf_s1, buf_a, c1, 32, 32);
 
     /* Encoder level 2 (16x16): c1 -> c2 -> c2 (s2) */
-    conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res, r6);
     avgpool2x2(buf_s2, buf_a, c2, 16, 16);
 
     /* Encoder level 3 (8x8): c2 -> c3 -> c3 (s3) */
-    conv3x3_int8(buf_a, buf_b,  8, 8, &m->layers[4], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_s3, 8, 8, &m->layers[5], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b,  8, 8, &m->layers[4], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_s3, 8, 8, &m->layers[5], step, tb_offset, res, r6);
     avgpool2x2(buf_s3, buf_a, c3, 8, 8);
 
     /* Bottleneck (4x4): c3 -> c4 -> c4 (+ optional 4x4 pure-integer self-attn) */
-    conv3x3_int8(buf_a, buf_b, 4, 4, &m->layers[6], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_a, 4, 4, &m->layers[7], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b, 4, 4, &m->layers[6], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_a, 4, 4, &m->layers[7], step, tb_offset, res, r6);
     if (m->flags & 2u) {
         bottleneck_attn_4x4(m, buf_a, buf_b, c4);
     }
@@ -516,23 +522,23 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
     /* Decoder level 3 (8x8): upsample(c4) + concat(s3:c3) -> c3 -> c3 */
     upsample2x_nearest(buf_a, buf_b, c4, 4, 4);
     memcpy(buf_b + c4 * 8 * 8, buf_s3, (size_t)c3 * 8 * 8 * sizeof(int16_t));
-    conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[8], step, tb_offset, 0);
-    conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[9], step, tb_offset, res);
+    conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[8], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[9], step, tb_offset, res, r6);
 
     /* Decoder level 2 (16x16): upsample(c3) + concat(s2:c2) -> c2 -> c2 */
     upsample2x_nearest(buf_b, buf_a, c3, 8, 8);
     memcpy(buf_a + c3 * 16 * 16, buf_s2, (size_t)c2 * 16 * 16 * sizeof(int16_t));
-    conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[10], step, tb_offset, 0);
-    conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[11], step, tb_offset, res);
+    conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[10], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[11], step, tb_offset, res, r6);
 
     /* Decoder level 1 (32x32): upsample(c2) + concat(s1:c1) -> c1 -> c1 */
     upsample2x_nearest(buf_a, buf_b, c2, 16, 16);
     memcpy(buf_b + c2 * 32 * 32, buf_s1, (size_t)c1 * 32 * 32 * sizeof(int16_t));
-    conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[12], step, tb_offset, 0);
-    conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[13], step, tb_offset, res);
+    conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[12], step, tb_offset, 0, r6);
+    conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[13], step, tb_offset, res, r6);
 
     /* Output conv (32x32): c1 -> 3 */
-    conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[14], step, tb_offset, 0);
+    conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[14], step, tb_offset, 0, r6);
 }
 
 /* ============================================================
@@ -540,16 +546,18 @@ static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, 
  * ============================================================ */
 static void sr_upscale_2x(const Model *m, const int16_t *x32, int16_t *out64) {
     int i;
+    int q_one = (m->flags & 8u) ? 2048 : Q8_ONE;
+    int r6    = (m->flags & 8u) ? (6 * 2048) : RELU6_MAX;
     upsample2x_nearest(x32, out64, 3, 32, 32);
-    conv3x3_int8(out64, buf_a, 64, 64, &m->sr[0], 0, 0, 0);
-    conv3x3_int8(buf_a, buf_b, 64, 64, &m->sr[1], 0, 0, 1);
-    conv3x3_int8(buf_b, buf_a, 64, 64, &m->sr[2], 0, 0, 1);
-    conv3x3_int8(buf_a, buf_b, 64, 64, &m->sr[3], 0, 0, 1);
-    conv3x3_int8(buf_b, buf_a, 64, 64, &m->sr[4], 0, 0, 0);
+    conv3x3_int8(out64, buf_a, 64, 64, &m->sr[0], 0, 0, 0, r6);
+    conv3x3_int8(buf_a, buf_b, 64, 64, &m->sr[1], 0, 0, 1, r6);
+    conv3x3_int8(buf_b, buf_a, 64, 64, &m->sr[2], 0, 0, 1, r6);
+    conv3x3_int8(buf_a, buf_b, 64, 64, &m->sr[3], 0, 0, 1, r6);
+    conv3x3_int8(buf_b, buf_a, 64, 64, &m->sr[4], 0, 0, 0, r6);
     for (i = 0; i < 3 * 64 * 64; i++) {
         int32_t v = (int32_t)out64[i] + (int32_t)buf_a[i];
-        if (v < -Q8_ONE) v = -Q8_ONE;
-        else if (v > Q8_ONE) v = Q8_ONE;
+        if (v < -q_one) v = -q_one;
+        else if (v > q_one) v = q_one;
         out64[i] = (int16_t)v;
     }
 }
@@ -557,7 +565,7 @@ static void sr_upscale_2x(const Model *m, const int16_t *x32, int16_t *out64) {
 /* ============================================================
  * DDIM Deterministic Step (Pure Fixed-Point)
  * ============================================================ */
-static void ddim_step(int16_t *x, const int16_t *eps, const DDIMStep *s, int is_last) {
+static void ddim_step(int16_t *x, const int16_t *eps, const DDIMStep *s, int is_last, int q_one) {
     int i;
     for (i = 0; i < 3 * 32 * 32; i++) {
         int32_t xv = (int32_t)x[i];
@@ -565,8 +573,8 @@ static void ddim_step(int16_t *x, const int16_t *eps, const DDIMStep *s, int is_
         /* x0 = (x - sqrt(1 - a_t) * eps) / sqrt(a_t) */
         int32_t num = xv - (int32_t)(((int64_t)s->sqrt_om_a_t * ev) >> 16);
         int32_t x0  = (int32_t)(((int64_t)num * s->inv_sqrt_a_t) >> 16);
-        if (x0 < -Q8_ONE) x0 = -Q8_ONE;
-        else if (x0 > Q8_ONE) x0 = Q8_ONE;
+        if (x0 < -q_one) x0 = -q_one;
+        else if (x0 > q_one) x0 = q_one;
 
         if (is_last) {
             x[i] = (int16_t)x0;
@@ -620,7 +628,7 @@ typedef struct {
     uint16_t idx;
 } VgaPix;
 
-static void vga_present(const int16_t *x_q88, int sz) {
+static void vga_present(const int16_t *x_q88, int sz, int q_one) {
     static VgaPix pix[64 * 64];
     static VgaPix tmp[64 * 64];
     static uint8_t mapped[64 * 64];
@@ -634,9 +642,9 @@ static void vga_present(const int16_t *x_q88, int sz) {
 
     /* Extract pixels into 6-bit VGA DAC space (0..63) */
     for (i = 0; i < plane; i++) {
-        int r = ((int)x_q88[0 * plane + i] + 256) * 63 / 512;
-        int g = ((int)x_q88[1 * plane + i] + 256) * 63 / 512;
-        int bl = ((int)x_q88[2 * plane + i] + 256) * 63 / 512;
+        int r = ((int)x_q88[0 * plane + i] + q_one) * 63 / (q_one << 1);
+        int g = ((int)x_q88[1 * plane + i] + q_one) * 63 / (q_one << 1);
+        int bl = ((int)x_q88[2 * plane + i] + q_one) * 63 / (q_one << 1);
         if (r < 0) r = 0; else if (r > 63) r = 63;
         if (g < 0) g = 0; else if (g > 63) g = 63;
         if (bl < 0) bl = 0; else if (bl > 63) bl = 63;
@@ -733,11 +741,12 @@ static void vga_close(void) {
 /* ============================================================
  * 24-bit BMP Writer (CAT.BMP — 32x32 or 64x64)
  * ============================================================ */
-static int save_bmp(const char *path, const int16_t *x_q88, int sz) {
+static int save_bmp(const char *path, const int16_t *x_q88, int sz, int q_one) {
     FILE *f = fopen(path, "wb");
     uint8_t hdr[54];
     int y, x;
     int plane = sz * sz;
+    int shift = (q_one == 2048) ? 4 : 1;
     uint32_t data_size = (uint32_t)(sz * sz * 3);
     uint32_t file_size = 54 + data_size;
 
@@ -760,9 +769,9 @@ static int save_bmp(const char *path, const int16_t *x_q88, int sz) {
 
     for (y = sz - 1; y >= 0; y--) {
         for (x = 0; x < sz; x++) {
-            int r = ((int)x_q88[0 * plane + y * sz + x] + 256) >> 1;
-            int g = ((int)x_q88[1 * plane + y * sz + x] + 256) >> 1;
-            int b = ((int)x_q88[2 * plane + y * sz + x] + 256) >> 1;
+            int r = ((int)x_q88[0 * plane + y * sz + x] + q_one) >> shift;
+            int g = ((int)x_q88[1 * plane + y * sz + x] + q_one) >> shift;
+            int b = ((int)x_q88[2 * plane + y * sz + x] + q_one) >> shift;
             uint8_t bgr[3];
             bgr[0] = (uint8_t)(b < 0 ? 0 : (b > 255 ? 255 : b));
             bgr[1] = (uint8_t)(g < 0 ? 0 : (g > 255 ? 255 : g));
@@ -789,14 +798,16 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    int q_one = (model.flags & 8u) ? 2048 : Q8_ONE;
     rng_state = seed ? seed : 1u;
     for (i = 0; i < 3 * 32 * 32; i++) {
-        buf_x[i] = rand_gauss_q88();
+        int16_t g = rand_gauss_q88();
+        buf_x[i] = (model.flags & 8u) ? (int16_t)(g << 3) : g;
     }
 
 #if DOS_VGA
     vga_init();
-    vga_present(buf_x, 32);
+    vga_present(buf_x, 32, q_one);
 #else
     printf("PERSIAN386: generating %s Persian cat (seed=%u, %u DDIM steps)...\n",
            (model.flags & 4u) ? "64x64" : "32x32", seed, model.ddim_steps);
@@ -817,20 +828,20 @@ int main(int argc, char **argv) {
         } else {
             unet_forward(&model, buf_x, buf_eps, (int)s, 0);
         }
-        ddim_step(buf_x, buf_eps, &model.sched[s], (s == model.ddim_steps - 1));
+        ddim_step(buf_x, buf_eps, &model.sched[s], (s == model.ddim_steps - 1), q_one);
 #if DOS_VGA
-        vga_present(buf_x, 32);
+        vga_present(buf_x, 32, q_one);
 #endif
     }
 
     if (model.flags & 4u) {
         sr_upscale_2x(&model, buf_x, buf_sr_in);
 #if DOS_VGA
-        vga_present(buf_sr_in, 64);
+        vga_present(buf_sr_in, 64, q_one);
 #endif
-        save_bmp(out_path, buf_sr_in, 64);
+        save_bmp(out_path, buf_sr_in, 64, q_one);
     } else {
-        save_bmp(out_path, buf_x, 32);
+        save_bmp(out_path, buf_x, 32, q_one);
     }
 
 #if DOS_VGA
