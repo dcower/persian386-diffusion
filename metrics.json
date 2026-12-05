@@ -224,6 +224,24 @@
       "persian_sim": 80.7,
       "c_int8_fid": 410.3,
       "c_int8_sim": 73.21
+    },
+    {
+      "id": "v14",
+      "title": "64x64 Blind-Degradation Real-ESRGAN Super-Res Refiner (flags=7)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 2856966,
+      "bin_kb": 2841.1,
+      "ram_kb": 3615,
+      "epochs": 1020,
+      "final_loss": 0.0625,
+      "notes": "Drop-in flags=7 PERSIAN.BIN (2,841.1 KB, ~3,615 KB RAM \u2014 45% of 8 MB 386 budget). Trained SRNet64 with Real-ESRGAN-style blind degradation (random Gaussian blur + stronger INT8/diffusion noise 0.01..0.06 + 6-bit jitter + Q8.8) and unsharp perceptual targets (L1 + 0.25*ResNet18 layer1+layer2) to bridge the domain gap between clean 32x32 downsamples and real 386 INT8 U-Net outputs.",
+      "pytorch_img": "out/v14_pytorch.png",
+      "c_int8_img": "out/v14_c_int8.png",
+      "persian_fid": 322.5,
+      "persian_sim": 80.15,
+      "c_int8_fid": 426.56,
+      "c_int8_sim": 73.16
     }
   ]
 }

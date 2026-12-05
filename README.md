@@ -40,6 +40,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v11** | From-Scratch Co-Adapted 4×4 Attn + QAT | 2,811.3 KB | ~3,570 KB | — | 81.6% / 267.2 | PyTorch `86.0% / 224.2`; cleaner quantization scales |
 | **v12** | **64×64 Pure-Integer 2× Super-Res (`flags=7`)** | 2,841.1 KB | ~3,615 KB | — | 74.5% / 394.0 | 64×64 native benchmark (`pt 81.9% / 291.0`); 3× zoom VGA 13h |
 | **v13** | 64×64 Full-QAT Super-Res (`flags=7`) | 2,841.1 KB | ~3,615 KB | — | 73.2% / 410.3 | 64×64 native benchmark (`pt 80.7% / 307.2`); silky-smooth 64×64 |
+| **v14** | 64×64 Blind-Degradation SR (`flags=7`) | 2,841.1 KB | ~3,615 KB | — | 73.2% / 426.6 | 64×64 native benchmark (`pt 80.2% / 322.5`); v12 remains 64×64 best |
 
 ## Results
 
