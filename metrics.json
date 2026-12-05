@@ -120,6 +120,23 @@
       "persian_sim": 83.03,
       "c_int8_fid": 261.14,
       "c_int8_sim": 83.23
+    },
+    {
+      "id": "v8",
+      "title": "High-Capacity 48\u219296\u2192160\u2192256 Residual U-Net + CFG + QAT",
+      "date": "2026-12-05",
+      "params": 2761219,
+      "bin_kb": 2743.8,
+      "ram_kb": 3494,
+      "epochs": 460,
+      "final_loss": 0.0537,
+      "notes": "High-capacity 48\u219296\u2192160\u2192256 residual U-Net (PERSIAN.BIN v2, 2.74 MB INT8, ~3.49 MB RAM \u2014 44% of 8 MB 386 budget) with pure-integer CFG (w=1.50, q8=384) and STE Q8.8 activation QAT. Trained on 6,834 AFHQv2+Oxford cat faces + 550 studio Persian faces. Major breakthrough: 16/16 photorealistic 32x32 Persian cat portraits across every single seed (even the hardest dark/noisy seeds from v1-v7).",
+      "pytorch_img": "out/v8_pytorch.png",
+      "c_int8_img": "out/v8_c_int8.png",
+      "persian_fid": 218.51,
+      "persian_sim": 86.78,
+      "c_int8_fid": 270.39,
+      "c_int8_sim": 82.33
     }
   ]
 }
