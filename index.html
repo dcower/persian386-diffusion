@@ -333,6 +333,120 @@
       text-shadow: 0 1px 2px #000;
       font-family: inherit;
     }
+    .crt-panel {
+      background: #0c1018;
+      border: 2px solid #2c364c;
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 0 28px rgba(74, 222, 128, 0.08), inset 0 0 24px rgba(0, 0, 0, 0.65);
+    }
+    .crt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .crt-top h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .crt-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .crt-grid { grid-template-columns: 1fr; }
+    }
+    .crt-screen {
+      position: relative;
+      background: #000;
+      border: 4px solid #1e2536;
+      border-radius: 8px;
+      padding: 0.5rem;
+      box-shadow: inset 0 0 18px rgba(0,0,0,0.9);
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .crt-screen.scanlines::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.28) 3px
+      );
+      pointer-events: none;
+    }
+    #live-canvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      display: block;
+      border-radius: 3px;
+    }
+    .crt-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .crt-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+    .crt-input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.32rem 0.55rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      width: 84px;
+    }
+    .crt-btn-go {
+      background: var(--green);
+      color: #080a0f;
+      border: 1px solid var(--green);
+      border-radius: 5px;
+      padding: 0.32rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .crt-btn-go:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .crt-log {
+      background: #05070a;
+      border: 1px solid #1e2536;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.76rem;
+      color: #4ade80;
+      min-height: 92px;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
     pre {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -367,6 +481,47 @@
       </div>
       <div class="wb-scrubber" id="hc-status">Loading metrics.json&hellip;</div>
     </header>
+
+    <section class="crt-panel" id="live-386">
+      <div class="crt-top">
+        <h2>
+          <span>LIVE 386 DIFFUSION CRT</span>
+          <span class="badge" style="margin:0;">WEB WORKER &bull; PERSIAN.BIN</span>
+        </h2>
+        <div class="crt-row">
+          <button class="wb-btn active" id="scanline-toggle">Scanlines: ON</button>
+          <button class="wb-btn" id="dl-png-btn" disabled>Download PNG</button>
+        </div>
+      </div>
+      <div class="crt-grid">
+        <div class="crt-screen scanlines" id="crt-screen">
+          <canvas id="live-canvas" width="64" height="64"></canvas>
+        </div>
+        <div class="crt-controls">
+          <div class="crt-row">
+            <label for="seed-input" style="font-size:0.8rem;color:var(--muted);">Seed:</label>
+            <input type="number" id="seed-input" class="crt-input" value="20" min="1" max="999999" />
+            <button class="crt-btn-go" id="gen-btn" disabled>Generate Cat</button>
+            <button class="wb-btn" id="rand-btn" disabled>Random Cat</button>
+            <button class="wb-btn" id="stop-btn" disabled>Stop</button>
+          </div>
+          <div class="crt-row">
+            <span style="font-size:0.76rem;color:var(--muted);">Presets:</span>
+            <button class="wb-btn preset-btn" data-seed="20">#20 Ginger</button>
+            <button class="wb-btn preset-btn" data-seed="26">#26 White</button>
+            <button class="wb-btn preset-btn" data-seed="18">#18 Blue-Eyed</button>
+            <button class="wb-btn preset-btn" data-seed="17">#17 Golden</button>
+          </div>
+          <div class="crt-row" id="disp-mode-btns">
+            <span style="font-size:0.76rem;color:var(--muted);">Display:</span>
+            <button class="wb-btn active" data-disp="rgb">24-bit RGB</button>
+            <button class="wb-btn" data-disp="bayer">VGA 6x6x6 + Bayer</button>
+            <button class="wb-btn" data-disp="vga256">VGA Mode 13h (256)</button>
+          </div>
+          <div class="crt-log" id="crt-log">C:\PERSIAN&gt; Loading PERSIAN.BIN&hellip;</div>
+        </div>
+      </div>
+    </section>
 
     <section class="workbench">
       <div class="wb-bar">
@@ -703,6 +858,136 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
       loadMetrics();
       loadDosGallery();
       setInterval(loadMetrics, 30000);
+    })();
+
+    (function () {
+      const canvas = document.getElementById('live-canvas');
+      const ctx = canvas.getContext('2d');
+      const logEl = document.getElementById('crt-log');
+      const seedInput = document.getElementById('seed-input');
+      const genBtn = document.getElementById('gen-btn');
+      const randBtn = document.getElementById('rand-btn');
+      const stopBtn = document.getElementById('stop-btn');
+      const dlBtn = document.getElementById('dl-png-btn');
+      const scanBtn = document.getElementById('scanline-toggle');
+      const crtScreen = document.getElementById('crt-screen');
+
+      let dispMode = 'rgb';
+      let lastFrame = null;
+      let modelInfo = null;
+      let running = false;
+
+      const worker = new Worker('persian_worker.js?v=1');
+
+      function drawFrame(rgb, size) {
+        if (!rgb) return;
+        lastFrame = { rgb, size };
+        canvas.width = size;
+        canvas.height = size;
+        const imgData = ctx.createImageData(size, size);
+        const d = imgData.data;
+        const bayer = [0, 2, 3, 1];
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const idx = y * size + x;
+            let r = rgb[idx * 3], g = rgb[idx * 3 + 1], b = rgb[idx * 3 + 2];
+            if (dispMode === 'bayer') {
+              const t = (bayer[(y & 1) * 2 + (x & 1)] - 1.5) * 12;
+              r = Math.min(255, Math.max(0, Math.round((r + t) / 51) * 51));
+              g = Math.min(255, Math.max(0, Math.round((g + t) / 51) * 51));
+              b = Math.min(255, Math.max(0, Math.round((b + t) / 51) * 51));
+            } else if (dispMode === 'vga256') {
+              r = Math.round(r / 36) * 36;
+              g = Math.round(g / 36) * 36;
+              b = Math.round(b / 36) * 36;
+            }
+            d[idx * 4] = r;
+            d[idx * 4 + 1] = g;
+            d[idx * 4 + 2] = b;
+            d[idx * 4 + 3] = 255;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      function setBusy(busy) {
+        running = busy;
+        genBtn.disabled = busy || !modelInfo;
+        randBtn.disabled = busy || !modelInfo;
+        stopBtn.disabled = !busy;
+      }
+
+      function startGen(seed) {
+        if (!modelInfo || running) return;
+        seedInput.value = seed;
+        setBusy(true);
+        dlBtn.disabled = true;
+        logEl.textContent =
+          `C:\\PERSIAN> PERSIAN.EXE ${seed} CAT.BMP PERSIAN.BIN\n` +
+          `Model: ${(modelInfo.bytes / 1024).toFixed(1)} KB (${modelInfo.channels.join('->')}, flags=${modelInfo.flags})\n` +
+          `DDIM: 00/${modelInfo.ddim_steps} ...`;
+        worker.postMessage({ type: 'generate', seed: Number(seed) || 1 });
+      }
+
+      worker.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === 'loaded') {
+          modelInfo = m;
+          setBusy(false);
+          logEl.textContent =
+            `C:\\PERSIAN> PERSIAN.BIN loaded (${(m.bytes / 1024).toFixed(1)} KB, ${m.channels.join('->')}, ${m.ddim_steps} DDIM steps)\n` +
+            `Ready! Click "Generate Cat" or pick a preset seed.`;
+        } else if (m.type === 'step') {
+          drawFrame(m.rgb, m.size);
+          logEl.textContent =
+            `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\n` +
+            `DDIM Step ${String(m.step).padStart(2, '0')}/${m.total} (${(m.elapsedMs / 1000).toFixed(1)}s)`;
+        } else if (m.type === 'sr_start') {
+          logEl.textContent =
+            `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\n` +
+            `Running 2x Pure-Integer Super-Res Refiner (32x32 -> 64x64)...`;
+        } else if (m.type === 'done') {
+          drawFrame(m.rgb, m.size);
+          setBusy(false);
+          dlBtn.disabled = false;
+          logEl.textContent =
+            `C:\\PERSIAN> PERSIAN.EXE ${seedInput.value} CAT.BMP PERSIAN.BIN\n` +
+            `Done! ${m.size}x${m.size} Persian cat generated in ${(m.elapsedMs / 1000).toFixed(1)}s.`;
+        } else if (m.type === 'cancelled') {
+          setBusy(false);
+          logEl.textContent += '\n^C Cancelled.';
+        } else if (m.type === 'error') {
+          setBusy(false);
+          logEl.textContent = `Error: ${m.error}`;
+        }
+      };
+
+      genBtn.addEventListener('click', () => startGen(seedInput.value));
+      randBtn.addEventListener('click', () => startGen(Math.floor(Math.random() * 99999) + 1));
+      stopBtn.addEventListener('click', () => worker.postMessage({ type: 'cancel' }));
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.addEventListener('click', () => startGen(b.dataset.seed));
+      });
+      document.querySelectorAll('#disp-mode-btns .wb-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          dispMode = b.dataset.disp;
+          document.querySelectorAll('#disp-mode-btns .wb-btn').forEach(x => x.classList.toggle('active', x === b));
+          if (lastFrame) drawFrame(lastFrame.rgb, lastFrame.size);
+        });
+      });
+      scanBtn.addEventListener('click', () => {
+        const on = crtScreen.classList.toggle('scanlines');
+        scanBtn.classList.toggle('active', on);
+        scanBtn.textContent = `Scanlines: ${on ? 'ON' : 'OFF'}`;
+      });
+      dlBtn.addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.download = `persian386_seed${seedInput.value}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      });
+
+      worker.postMessage({ type: 'load', url: 'PERSIAN.BIN' });
     })();
   </script>
 </body>
