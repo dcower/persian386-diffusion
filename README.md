@@ -28,6 +28,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | Iter | Architecture | Params | `PERSIAN.BIN` | RAM | Epochs | Final Loss | Notes |
 |---|---|---|---|---|---|---|---|
 | **v1** | 3-Level Tiny U-Net (`16→32→64`, 8×8 bottleneck) | 118,368 | 124.9 KB | ~450 KB | 800 | 0.0722 | Baseline; proved zero-FPU INT8 pipeline, blurry blobs due to 8×8 bottleneck |
+| **v2** | 4-Level U-Net (`24→48→96→128`, 4×4 bottleneck) | 841,475 | 816.6 KB | ~1,201 KB | 2500 | 0.0557 | 15 Conv3x3 layers, 30-step DDIM; fluffy silhouettes & coat colors, unaligned poses blur faces |
 
 ## Results
 

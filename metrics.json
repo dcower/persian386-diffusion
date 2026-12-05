@@ -14,6 +14,19 @@
       "notes": "Baseline 3-level U-Net (11 Conv3x3 layers, 20-step DDIM, Oxford-IIIT Pet center crops). Proved end-to-end 386 INT8 pipeline with zero quantization collapse, but 8x8 bottleneck lacked global receptive field — outputs are blurry cat-colored blobs.",
       "pytorch_img": "out/v1_pytorch.png",
       "c_int8_img": "out/v1_c_int8.png"
+    },
+    {
+      "id": "v2",
+      "title": "4-Level U-Net (24→48→96→128, 4x4 bottleneck)",
+      "date": "2026-12-04",
+      "params": 841475,
+      "bin_kb": 816.6,
+      "ram_kb": 1201,
+      "epochs": 2500,
+      "final_loss": 0.0557,
+      "notes": "4-level U-Net (15 Conv3x3 layers, 4x4 bottleneck for full 32x32 receptive field, 30-step DDIM, 2500 epochs). Clear step up in fluffy silhouettes and Persian coat colors, but unaligned full-body/mixed poses across 200 images still blur facial features (eyes/nose/ears).",
+      "pytorch_img": "out/v2_pytorch.png",
+      "c_int8_img": "out/v2_c_int8.png"
     }
   ]
 }
