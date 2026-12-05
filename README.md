@@ -38,6 +38,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v9** | Full STE INT8 Weight+Act QAT + CFG (`w=2.0`) | 2,743.8 KB | ~3,494 KB | 0.0507 | 82.6% / 279.1 | Lowest MSE `0.0507`; full weight+activation QAT |
 | **v10** | Wide Residual U-Net + **4×4 Int Self-Attention** | 2,811.3 KB | ~3,570 KB | — | **83.9% / 259.5** | PyTorch `87.5% / 222.5`; 16/16 symmetrical Persian faces |
 | **v11** | From-Scratch Co-Adapted 4×4 Attn + QAT | 2,811.3 KB | ~3,570 KB | — | 81.6% / 267.2 | PyTorch `86.0% / 224.2`; cleaner quantization scales |
+| **v12** | **64×64 Pure-Integer 2× Super-Res (`flags=7`)** | 2,841.1 KB | ~3,615 KB | — | 74.5% / 394.0 | 64×64 native benchmark (`pt 81.9% / 291.0`); 3× zoom VGA 13h |
 
 ## Results
 

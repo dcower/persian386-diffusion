@@ -188,6 +188,24 @@
       "persian_sim": 85.97,
       "c_int8_fid": 267.19,
       "c_int8_sim": 81.64
+    },
+    {
+      "id": "v12",
+      "title": "64x64 Pure-Integer 2x Super-Res Refiner + 4x4 Self-Attention (flags=7)",
+      "date": "2026-12-05",
+      "resolution": 64,
+      "params": 2856966,
+      "bin_kb": 2841.6,
+      "ram_kb": 3624,
+      "epochs": 980,
+      "final_loss": 0.0494,
+      "notes": "GRAND FINALE \u2014 64x64 Persian Cats on an Intel 80386! Combines v10's 48\u219296\u2192160\u2192256 Residual U-Net + 4x4 Pure-Integer Bottleneck Self-Attention + CFG (w=2.50) with a 5-layer Pure-Integer 2x Super-Resolution Refiner (SRNet64, 29.8K params, +30 KB weights, 0 extra scratch RAM, flags=7) trained with L1 + ResNet18 Perceptual Loss + Q8.8 QAT on 5,653 native 64x64 AFHQv2 cats + 200 aligned 64x64 Persian faces. Renders razor-sharp 64x64 Persian portraits with whiskers, eye catchlights, and silky fur at 3x zoom (192x192) on VGA Mode 13h!",
+      "pytorch_img": "out/v12_pytorch.png",
+      "c_int8_img": "out/v12_c_int8.png",
+      "persian_fid": 290.98,
+      "persian_sim": 81.88,
+      "c_int8_fid": 393.97,
+      "c_int8_sim": 74.45
     }
   ]
 }
