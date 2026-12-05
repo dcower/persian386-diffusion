@@ -126,20 +126,38 @@ function conv3x3_int8(inp, out, H, W, l, stepIdx, tbOffset, addRes) {
     const out_oc = oc * hw;
 
     for (let y = 0; y < H; y++) {
+      const interiorY = y > 0 && y < H - 1;
       for (let x = 0; x < W; x++) {
         let acc = 0;
-        for (let ic = 0; ic < in_c; ic++) {
-          const in_ic = ic * hw;
-          const w_k = w_oc + ic * 9;
-          for (let ky = -1; ky <= 1; ky++) {
-            const iy = y + ky;
-            if (iy >= 0 && iy < H) {
-              const row_off = in_ic + iy * W;
-              const w_row = w_k + (ky + 1) * 3;
-              for (let kx = -1; kx <= 1; kx++) {
-                const ix = x + kx;
-                if (ix >= 0 && ix < W) {
-                  acc += inp[row_off + ix] * weights[w_row + kx + 1];
+        if (interiorY && x > 0 && x < W - 1) {
+          const center = y * W + x;
+          for (let ic = 0; ic < in_c; ic++) {
+            const p = ic * hw + center;
+            const w = w_oc + ic * 9;
+            acc += inp[p - W - 1] * weights[w]
+                 + inp[p - W]     * weights[w + 1]
+                 + inp[p - W + 1] * weights[w + 2]
+                 + inp[p - 1]     * weights[w + 3]
+                 + inp[p]         * weights[w + 4]
+                 + inp[p + 1]     * weights[w + 5]
+                 + inp[p + W - 1] * weights[w + 6]
+                 + inp[p + W]     * weights[w + 7]
+                 + inp[p + W + 1] * weights[w + 8];
+          }
+        } else {
+          for (let ic = 0; ic < in_c; ic++) {
+            const in_ic = ic * hw;
+            const w_k = w_oc + ic * 9;
+            for (let ky = -1; ky <= 1; ky++) {
+              const iy = y + ky;
+              if (iy >= 0 && iy < H) {
+                const row_off = in_ic + iy * W;
+                const w_row = w_k + (ky + 1) * 3;
+                for (let kx = -1; kx <= 1; kx++) {
+                  const ix = x + kx;
+                  if (ix >= 0 && ix < W) {
+                    acc += inp[row_off + ix] * weights[w_row + kx + 1];
+                  }
                 }
               }
             }

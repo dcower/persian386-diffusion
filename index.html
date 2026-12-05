@@ -882,8 +882,8 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
       let lastFrame = null;
       let modelInfo = null;
       let running = false;
-
-      const worker = new Worker('persian_worker.js?v=1');
+      let pendingSeed = 20;
+      let worker = null;
 
       function drawFrame(rgb, size) {
         if (!rgb) return;
@@ -918,14 +918,28 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
 
       function setBusy(busy) {
         running = busy;
-        genBtn.disabled = busy || !modelInfo;
-        randBtn.disabled = busy || !modelInfo;
+        genBtn.disabled = !modelInfo;
+        randBtn.disabled = !modelInfo;
         stopBtn.disabled = !busy;
       }
 
+      function spawnWorker(url, seedToRun) {
+        if (worker) worker.terminate();
+        modelInfo = null;
+        pendingSeed = seedToRun;
+        setBusy(false);
+        worker = new Worker('persian_worker.js?v=2');
+        worker.onmessage = onWorkerMessage;
+        logEl.textContent = `C:\\PERSIAN> Loading ${url}...`;
+        worker.postMessage({ type: 'load', url });
+      }
+
       function startGen(seed) {
-        if (!modelInfo || running) return;
         seedInput.value = seed;
+        if (running || !modelInfo) {
+          spawnWorker(modelSelect.value, Number(seed) || 1);
+          return;
+        }
         setBusy(true);
         dlBtn.disabled = true;
         logEl.textContent =
@@ -935,14 +949,20 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         worker.postMessage({ type: 'generate', seed: Number(seed) || 1 });
       }
 
-      worker.onmessage = (e) => {
+      function onWorkerMessage(e) {
         const m = e.data;
         if (m.type === 'loaded') {
           modelInfo = m;
           setBusy(false);
-          logEl.textContent =
-            `C:\\PERSIAN> PERSIAN.BIN loaded (${(m.bytes / 1024).toFixed(1)} KB, ${m.channels.join('->')}, ${m.ddim_steps} DDIM steps)\n` +
-            `Ready! Click "Generate Cat" or pick a preset seed.`;
+          if (pendingSeed != null) {
+            const s = pendingSeed;
+            pendingSeed = null;
+            startGen(s);
+          } else {
+            logEl.textContent =
+              `C:\\PERSIAN> PERSIAN.BIN loaded (${(m.bytes / 1024).toFixed(1)} KB, ${m.channels.join('->')}, ${m.ddim_steps} DDIM steps)\n` +
+              `Ready! Click "Generate Cat" or pick a preset seed.`;
+          }
         } else if (m.type === 'step') {
           drawFrame(m.rgb, m.size);
           logEl.textContent =
@@ -966,7 +986,7 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
           setBusy(false);
           logEl.textContent = `Error: ${m.error}`;
         }
-      };
+      }
 
       genBtn.addEventListener('click', () => startGen(seedInput.value));
       randBtn.addEventListener('click', () => startGen(Math.floor(Math.random() * 99999) + 1));
@@ -994,14 +1014,10 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
       });
 
       modelSelect.addEventListener('change', () => {
-        if (running) worker.postMessage({ type: 'cancel' });
-        modelInfo = null;
-        setBusy(false);
-        logEl.textContent = `C:\\PERSIAN> Loading ${modelSelect.value}...`;
-        worker.postMessage({ type: 'load', url: modelSelect.value });
+        spawnWorker(modelSelect.value, Number(seedInput.value) || 20);
       });
 
-      worker.postMessage({ type: 'load', url: modelSelect.value });
+      spawnWorker(modelSelect.value, 20);
     })();
   </script>
 </body>
