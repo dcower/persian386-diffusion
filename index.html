@@ -9,22 +9,22 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --paper: #F3EFE6;
-      --paper-sub: #EAE4D7;
-      --rule: #D8D0C0;
-      --ink: #1A1815;
-      --ink-2: #5B554B;
-      --ink-3: #8A8275;
-      --chassis: #1C1B19;
-      --recess: #262421;
-      --bezel: #3A3631;
-      --lcd: #121411;
-      --lcd-ink: #E6E2D6;
-      --amber: #D95D24;
-      --green: #2D8A56;
-      --green-hi: #4AE57B;
-      --cobalt: #2858A8;
-      --red: #C4342D;
+      --paper: #FFFFFF;
+      --paper-sub: #F6F7F9;
+      --rule: #E2E5EA;
+      --ink: #111318;
+      --ink-2: #5A6270;
+      --ink-3: #7C8494;
+      --chassis: #16181D;
+      --recess: #20232A;
+      --bezel: #323742;
+      --lcd: #0E1014;
+      --lcd-ink: #E6E8EC;
+      --amber: #D94826;
+      --green: #16A34A;
+      --green-hi: #4ADE80;
+      --cobalt: #1D4ED8;
+      --red: #DC2626;
       --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
@@ -373,6 +373,69 @@
       display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;
     }
     footer a { color: var(--ink); }
+    .tip {
+      position: relative;
+      display: inline-block;
+      color: var(--ink-3);
+      cursor: help;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      margin-left: 0.25rem;
+      text-transform: none;
+      font-weight: 500;
+    }
+    .tip:hover::after, .tip:focus::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: 135%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 235px;
+      background: #16181D;
+      color: #E6E8EC;
+      border: 1px solid #323742;
+      border-radius: 2px;
+      padding: 0.4rem 0.55rem;
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      font-weight: 400;
+      line-height: 1.35;
+      z-index: 40;
+      pointer-events: none;
+      white-space: normal;
+      text-align: left;
+      box-shadow: 0 4px 12px rgba(17,19,24,0.18);
+    }
+    details.arch-details {
+      margin-top: 1rem;
+      border: 1px solid var(--rule);
+      background: var(--paper-sub);
+      border-radius: 2px;
+    }
+    details.arch-details > summary {
+      padding: 0.65rem 0.9rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      color: var(--ink);
+    }
+    .arch-body {
+      padding: 0 0.9rem 0.9rem;
+      border-top: 1px solid var(--rule);
+    }
+    #arch-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      margin-top: 0.6rem;
+    }
+    .arch-node { cursor: pointer; }
+    .arch-node rect { transition: stroke-width 80ms ease; }
+    .arch-node:hover rect, .arch-node.active rect { stroke: var(--amber); stroke-width: 2; }
   </style>
 </head>
 <body>
@@ -489,8 +552,8 @@
           <div class="telem-grid">
             <div class="telem-cell"><div class="telem-k">Status</div><div class="telem-v" id="tel-status">—</div></div>
             <div class="telem-cell"><div class="telem-k">Math / FPU</div><div class="telem-v" id="tel-math">INT8 · 0 FLOPS</div></div>
-            <div class="telem-cell"><div class="telem-k">386 RAM</div><div class="telem-v" id="tel-ram">—</div><div style="height:3px;background:#262421;margin-top:3px;"><div id="tel-ram-fill" style="height:100%;width:0%;background:var(--green);"></div></div></div>
-            <div class="telem-cell"><div class="telem-k">FID / Sim / P(Pers)</div><div class="telem-v" id="tel-fid">—</div></div>
+            <div class="telem-cell"><div class="telem-k">386 RAM<span class="tip" tabindex="0" data-tip="Peak 386 runtime RAM (INT8/NF4 weights + static activation pool) out of the 8 MB MS-DOS / CWSDPMI budget.">[?]</span></div><div class="telem-v" id="tel-ram">—</div><div style="height:3px;background:#20232A;margin-top:3px;"><div id="tel-ram-fill" style="height:100%;width:0%;background:var(--green);"></div></div></div>
+            <div class="telem-cell"><div class="telem-k">FID / Sim / P(Pers)<span class="tip" tabindex="0" data-tip="FID: ResNet18 Fréchet Distance vs real Persian photos (lower is better). Sim %: ResNet18 cosine similarity (higher is better). P(Pers): ViT Persian breed score.">[?]</span></div><div class="telem-v" id="tel-fid">—</div></div>
           </div>
 
           <div class="scrubber-panel">
@@ -574,10 +637,11 @@
             <div class="row" style="justify-content:space-between;">
               <span class="mono" style="font-size:0.72rem;color:var(--ink-2);">Metric Trajectory (click point to inspect)</span>
               <div class="row" id="chart-btns">
-                <button class="p-btn active" data-m="c_int8_fid">FID ↓</button>
-                <button class="p-btn" data-m="c_int8_sim">Sim % ↑</button>
-                <button class="p-btn" data-m="c_int8_vit_persian">P(Persian) ↑</button>
-                <button class="p-btn" data-m="c_int8_lap_var">Sharpness ↑</button>
+                <button class="p-btn active" data-m="c_int8_fid" title="ResNet18 Fréchet Distance vs real Persian photos (lower is better)">FID ↓</button>
+                <button class="p-btn" data-m="c_int8_aligned_fid" title="Canonical eye-nose aligned FID vs purified Persian photos (lower is better)">Aligned FID ↓</button>
+                <button class="p-btn" data-m="c_int8_sim" title="Mean ResNet18 cosine similarity % vs real Persian photos (higher is better)">Sim % ↑</button>
+                <button class="p-btn" data-m="c_int8_vit_persian" title="Pretrained ViT Persian breed probability % (higher is better)">P(Persian) ↑</button>
+                <button class="p-btn" data-m="c_int8_lap_var" title="High-frequency Laplacian variance sharpness (higher = crisper fur/whiskers)">Sharpness ↑</button>
               </div>
             </div>
             <svg id="hc-chart" viewBox="0 0 560 190" preserveAspectRatio="xMidYMid meet"></svg>
@@ -606,7 +670,7 @@
         </div>
         <div class="ram-track" id="ram-track"></div>
         <div class="row mono" style="justify-content:space-between;font-size:0.72rem;color:var(--ink-2);margin-top:0.4rem;">
-          <span><span style="color:#8A8275;">■</span> DOS/VGA · <span style="color:#2858A8;">■</span> PERSIAN.EXE · <span style="color:#D95D24;">■</span> Static Pool · <span style="color:#2D8A56;">■</span> PERSIAN.BIN · <span style="color:#D8D0C0;">□</span> Free</span>
+          <span><span style="color:#7C8494;">■</span> DOS/VGA · <span style="color:#1D4ED8;">■</span> PERSIAN.EXE · <span style="color:#D94826;">■</span> Static Activation Pool<span class="tip" tabindex="0" data-tip="Fixed scratchpad memory reused layer-by-layer for intermediate feature maps, U-Net skips, upscaling, and VGA palette sorting — avoids malloc/free fragmentation inside 8 MB DOS RAM.">[?]</span> · <span style="color:#16A34A;">■</span> PERSIAN.BIN · <span style="color:#E2E5EA;">□</span> Free</span>
           <span id="ram-map-summary">—</span>
         </div>
       </div>
@@ -650,6 +714,25 @@
         <div class="spec-item"><h3>256-Entry EXP_LUT</h3><p>4&times;4 and 8&times;8 self-attention compute softmax via integer lookup in <code>round(256*exp(-k/32))</code> and a single rounded division.</p></div>
         <div class="spec-item"><h3>NF4-blk36 Packing</h3><p>4-bit block-wise codebook packing stores 9M+ parameters inside ~5.5 MB RAM, decoded on the fly in pure integer C.</p></div>
       </div>
+
+      <details class="arch-details">
+        <summary>Inspect Model Architecture Diagram (v1 – v24)</summary>
+        <div class="arch-body">
+          <div class="row" style="justify-content:space-between;margin-top:0.65rem;">
+            <div class="row" id="arch-family-btns">
+              <button class="p-btn" data-fam="v1">v1 (118K)</button>
+              <button class="p-btn" data-fam="v2">v2–v5 (841K)</button>
+              <button class="p-btn" data-fam="v6">v6–v11 (1.6M–2.8M)</button>
+              <button class="p-btn" data-fam="v12">v12–v19 (5.5M Q4.11)</button>
+              <button class="p-btn active" data-fam="v20">v20–v23 (9.3M NF4 RF)</button>
+              <button class="p-btn" data-fam="v24">v24 (Latent DiT+VAE)</button>
+            </div>
+            <span class="mono" id="arch-summary" style="font-size:0.72rem;color:var(--ink-2);"></span>
+          </div>
+          <svg id="arch-svg" viewBox="0 0 860 220" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="mono" id="arch-detail" style="margin-top:0.5rem;padding:0.45rem 0.65rem;background:var(--paper);border:1px solid var(--rule);font-size:0.74rem;color:var(--ink);">Click or hover any block to inspect tensor dimensions, precision, ops, and static buffer.</div>
+        </div>
+      </details>
     </section>
 
     <!-- ACT 3: REAL MS-DOS HARDWARE PROOF -->
@@ -1643,24 +1726,24 @@
         let svg = '';
         for (let g = 0; g <= 3; g++) {
           const y = padT + (g / 3) * plotH, val = maxL - (g / 3) * (maxL - minL);
-          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#D8D0C0" stroke-dasharray="2,3"/>`;
-          svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#8A8275" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
+          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E2E5EA" stroke-dasharray="2,3"/>`;
+          svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#7C8494" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
         }
         const ptPts = pts.map((p, i) => ({ x: xAt(i), v: p.ptVal })).filter(p => Number.isFinite(p.v));
         if (ptPts.length > 1) {
-          svg += `<path d="${ptPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#8A8275" stroke-width="1.4" stroke-dasharray="3,3"/>`;
+          svg += `<path d="${ptPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${yAt(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#7C8494" stroke-width="1.4" stroke-dasharray="3,3"/>`;
         }
         if (pts.length > 1) {
-          svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="#2858A8" stroke-width="2"/>`;
+          svg += `<path d="${pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)},${yAt(p.val).toFixed(1)}`).join(' ')}" fill="none" stroke="#1D4ED8" stroke-width="2"/>`;
         }
         pts.forEach((p, i) => {
           const x = xAt(i), y = yAt(p.val), isAct = p.idx === evoIdx;
           const anchor = x > W - 75 ? 'end' : (x < padL + 55 ? 'start' : 'middle');
           svg += `<g style="cursor:pointer" data-idx="${p.idx}">`;
-          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#D95D24' : '#2858A8'}" stroke="#F3EFE6" stroke-width="1.2"/>`;
-          if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="#D95D24" font-size="10" font-weight="600" font-family="IBM Plex Mono, monospace">${esc(p.label)}: ${fmt(p.val)}</text>`;
+          svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${isAct ? 5 : 3.2}" fill="${isAct ? '#D94826' : '#1D4ED8'}" stroke="#FFFFFF" stroke-width="1.2"/>`;
+          if (isAct) svg += `<text x="${x.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="#D94826" font-size="10" font-weight="600" font-family="IBM Plex Mono, monospace">${esc(p.label)}: ${fmt(p.val)}</text>`;
           if (i === 0 || i === pts.length - 1 || isAct || i % 3 === 0) {
-            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#D95D24' : '#8A8275'}" font-size="9" font-family="IBM Plex Mono, monospace">${esc(p.label)}</text>`;
+            svg += `<text x="${x.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="${isAct ? '#D94826' : '#7C8494'}" font-size="9" font-family="IBM Plex Mono, monospace">${esc(p.label)}</text>`;
           }
           svg += `</g>`;
         });
@@ -1722,11 +1805,11 @@
         const usedKb = dosKb + exeKb + poolKb + wtKb;
         const freeKb = Math.max(0, 8192 - usedKb);
         const segs = [
-          { name: 'DOS + BIOS + VGA', kb: dosKb, color: '#8A8275' },
-          { name: 'PERSIAN.EXE', kb: exeKb, color: '#2858A8' },
-          { name: 'Static Activation Pool', kb: poolKb, color: '#D95D24' },
-          { name: `PERSIAN.BIN (${it.id})`, kb: wtKb, color: '#2D8A56' },
-          { name: 'Free Headroom', kb: freeKb, color: '#F3EFE6' }
+          { name: 'DOS + BIOS + VGA', kb: dosKb, color: '#7C8494' },
+          { name: 'PERSIAN.EXE', kb: exeKb, color: '#1D4ED8' },
+          { name: 'Static Activation Pool', kb: poolKb, color: '#D94826' },
+          { name: `PERSIAN.BIN (${it.id})`, kb: wtKb, color: '#16A34A' },
+          { name: 'Free Headroom', kb: freeKb, color: '#FFFFFF' }
         ];
         document.getElementById('ram-map-title').textContent = `8 MB Physical RAM Map (0x000000 – 0x800000) · ${it.id}`;
         document.getElementById('ram-track').innerHTML = segs.map(s =>
@@ -1756,6 +1839,117 @@
       document.getElementById('n-w').addEventListener('input', updateNeuron);
       document.getElementById('n-x').addEventListener('input', updateNeuron);
       updateNeuron();
+
+      /* Interactive Model Architecture Diagram (v1 - v24) */
+      const ARCH_FAMILIES = {
+        v1: {
+          summary: '3-Level Tiny U-Net · 118K INT8 · 20-step DDIM · 125 KB BIN',
+          nodes: [
+            { x: 18, y: 78, w: 92, h: 58, t: 'Input', s: '32x32x3', p: 'Q8.8', op: 'Irwin-Hall PRNG', buf: 'buf_x' },
+            { x: 132, y: 40, w: 112, h: 56, t: 'Enc 1 (32x32)', s: '3->16->16', p: 'INT8', op: 'Conv3x3+BN+ReLU6', buf: 'buf_s1 (32KB)' },
+            { x: 266, y: 80, w: 112, h: 56, t: 'Enc 2 (16x16)', s: '16->32->32', p: 'INT8', op: 'AvgPool2 + Conv3x3', buf: 'buf_s2 (16KB)' },
+            { x: 400, y: 120, w: 112, h: 56, t: 'Bottleneck 8x8', s: '32->64->64', p: 'INT8', op: 'Conv3x3+ReLU6', buf: 'buf_a/b' },
+            { x: 534, y: 80, w: 112, h: 56, t: 'Dec 2 (16x16)', s: '96->32->32', p: 'INT8', op: 'Nearest2x + Skip', buf: 'buf_a/b' },
+            { x: 668, y: 40, w: 100, h: 56, t: 'Dec 1 (32x32)', s: '48->16->3', p: 'INT8', op: 'Nearest2x + OutConv', buf: 'buf_eps' }
+          ]
+        },
+        v2: {
+          summary: '4-Level U-Net · 841K INT8 · 30-step DDIM · 817 KB BIN',
+          nodes: [
+            { x: 16, y: 78, w: 86, h: 56, t: 'Input', s: '32x32x3', p: 'Q8.8', op: 'Irwin-Hall PRNG', buf: 'buf_x' },
+            { x: 120, y: 34, w: 108, h: 54, t: 'Enc 1 (32x32)', s: '3->24->24', p: 'INT8', op: 'Conv3x3+BN+ReLU6', buf: 'buf_s1' },
+            { x: 246, y: 76, w: 108, h: 54, t: 'Enc 2 (16x16)', s: '24->48->48', p: 'INT8', op: 'AvgPool2 + Conv3x3', buf: 'buf_s2' },
+            { x: 372, y: 118, w: 108, h: 54, t: 'Enc 3 + Bot 4x4', s: '96->128', p: 'INT8', op: '4x4 Global RF', buf: 'buf_s3, buf_a' },
+            { x: 498, y: 76, w: 108, h: 54, t: 'Dec 3..2', s: '224->96->48', p: 'INT8', op: 'Nearest2x + Skips', buf: 'buf_a/b' },
+            { x: 624, y: 34, w: 108, h: 54, t: 'Dec 1 + Out', s: '72->24->3', p: 'INT8', op: 'Conv3x3 + DDIM', buf: 'buf_eps' }
+          ]
+        },
+        v6: {
+          summary: 'Residual U-Net + CFG + 4x4 Self-Attn · 1.6M–2.8M INT8',
+          nodes: [
+            { x: 16, y: 78, w: 90, h: 56, t: 'Input + CFG', s: '32x32x3', p: 'Q8.8', op: '2x Pass (Cond/Uncond)', buf: 'buf_x, buf_eps_u' },
+            { x: 124, y: 36, w: 114, h: 54, t: 'Enc 1..3', s: '48->96->160', p: 'INT8', op: 'Conv3x3 + Residual', buf: 'buf_s1..s3' },
+            { x: 256, y: 108, w: 124, h: 58, t: 'Bot 4x4 + Attn', s: '256ch (16 tok)', p: 'INT8', op: '4x4 EXP_LUT MHSA', buf: 'q/k/v_buf' },
+            { x: 398, y: 36, w: 114, h: 54, t: 'Dec 3..1', s: '256->160->48', p: 'INT8', op: 'Nearest2x + Residual', buf: 'buf_a/b' },
+            { x: 530, y: 78, w: 110, h: 56, t: 'Out + CFG Mix', s: '48->3', p: 'INT8', op: 'eu + w*(ec-eu)', buf: 'buf_eps' }
+          ]
+        },
+        v12: {
+          summary: '8 MB U-Net + 4x4/8x8 Attn + 64x64 ESRGAN-386 · 5.5M Q4.11',
+          nodes: [
+            { x: 14, y: 78, w: 90, h: 56, t: 'Input 32x32', s: '32x32x3', p: 'Q4.11', op: '50-step DDIM + CFG', buf: 'buf_x' },
+            { x: 120, y: 34, w: 112, h: 54, t: 'Enc 1..3', s: '64->128->224', p: 'INT8', op: 'Conv3x3 + Residual', buf: 'buf_s1..s3' },
+            { x: 248, y: 112, w: 124, h: 56, t: '4x4 + 8x8 Attn', s: '352ch / 224ch', p: 'INT8', op: 'EXP_LUT Single-Div', buf: 'attn_scratch' },
+            { x: 388, y: 34, w: 112, h: 54, t: 'Dec 3..1 + Out', s: '224->64->3', p: 'INT8', op: 'Residual + Q4.11', buf: 'buf_a/b' },
+            { x: 518, y: 78, w: 148, h: 58, t: 'ESRGAN386-64', s: '32x32 -> 64x64', p: 'INT8', op: '5x Res + PixelShuffle2x', buf: 'buf_a/b (512KB)' },
+            { x: 684, y: 78, w: 110, h: 58, t: 'VGA Mode 13h', s: '64x64x3', p: '6-bit', op: 'Median-Cut 256+Bayer', buf: '0xA0000' }
+          ]
+        },
+        v20: {
+          summary: 'Native 64x64 Space-to-Depth RF ADM-U-Net + NF4-blk36 (9.3M)',
+          nodes: [
+            { x: 14, y: 76, w: 102, h: 58, t: 'PixelUnshuffle', s: '64x64x3->32x32x12', p: 'INT16', op: '2x2 Space-to-Depth', buf: 'buf_x (24KB)' },
+            { x: 132, y: 34, w: 122, h: 56, t: 'ADM Enc 1..3', s: '64->128->224', p: 'NF4-blk36', op: 'GN+SiLU+AdaGN', buf: 'g_pool + skips' },
+            { x: 270, y: 112, w: 124, h: 58, t: '4-Head MHSA', s: '8x8 & 4x4 (d=128)', p: 'INT8', op: 'EXP_LUT + Unclamped', buf: 'attn_buf' },
+            { x: 410, y: 34, w: 122, h: 56, t: 'ADM Dec 3..1', s: '352->224->64', p: 'NF4-blk36', op: 'Bilinear2x + AdaGN', buf: 'g_pool' },
+            { x: 548, y: 76, w: 116, h: 58, t: 'Heun ODE + PS2', s: '32x32x12->64x64x3', p: 'INT16', op: '25-step RF (0 sing.)', buf: 'buf_out64' },
+            { x: 680, y: 76, w: 124, h: 58, t: 'LateESRGAN128', s: '64->128 (opt)', p: 'INT8', op: 'PixelShuffle2x+Skip', buf: 'g_pool (reused)' }
+          ]
+        },
+        v24: {
+          summary: '11-Block 16x16x4 Latent RF DiT + 375 KB f=4 GAN-VAE (5.3 MB)',
+          nodes: [
+            { x: 16, y: 76, w: 106, h: 58, t: 'Latent Patchify', s: '16x16x4 -> 64x16', p: 'INT16', op: 'PS2 Unshuffle + Pos', buf: 'z_buf (4KB)' },
+            { x: 140, y: 76, w: 124, h: 58, t: 'AdaLN-Single', s: '64 -> 192 -> 6*192', p: 'INT8', op: 'Shared t_emb + Bias', buf: 'adaln_buf' },
+            { x: 282, y: 40, w: 144, h: 64, t: '11x DiT Blocks', s: 'N=64, d=192, 3H', p: 'INT8', op: 'RMSNorm+MHSA+GELU', buf: 'tok_a/b (24KB)' },
+            { x: 444, y: 76, w: 114, h: 58, t: 'Unpatch + Heun', s: '64x192 -> 16x16x4', p: 'INT16', op: 'RF ODE in Latent', buf: 'z_buf' },
+            { x: 576, y: 76, w: 130, h: 58, t: 'f=4 GAN-VAE Dec', s: '16x16x4 -> 64x64x3', p: 'INT8/16', op: 'GN+SiLU+Bilinear2x', buf: 'g_pool (375KB)' },
+            { x: 724, y: 76, w: 106, h: 58, t: '128x128 Strip', s: '64->128 (opt)', p: 'INT8', op: 'LateESRGAN128', buf: 'g_pool' }
+          ]
+        }
+      };
+
+      function renderArchDiagram(fam) {
+        const cfg = ARCH_FAMILIES[fam] || ARCH_FAMILIES.v20;
+        document.getElementById('arch-summary').textContent = cfg.summary;
+        const svgEl = document.getElementById('arch-svg');
+        let s = '<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7C8494"/></marker></defs>';
+        cfg.nodes.forEach((n, i) => {
+          if (i > 0) {
+            const p = cfg.nodes[i - 1];
+            s += `<line x1="${p.x + p.w}" y1="${p.y + p.h / 2}" x2="${n.x - 2}" y2="${n.y + n.h / 2}" stroke="#7C8494" stroke-width="1.5" marker-end="url(#arr)"/>`;
+          }
+        });
+        cfg.nodes.forEach((n, i) => {
+          const fill = n.p.includes('NF4') ? '#EEF2FF' : (n.p.includes('INT16') ? '#FEF2F2' : '#F6F7F9');
+          const stroke = n.p.includes('NF4') ? '#1D4ED8' : (n.p.includes('INT16') ? '#D94826' : '#5A6270');
+          s += `<g class="arch-node${i === 0 ? ' active' : ''}" data-idx="${i}">`;
+          s += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
+          s += `<text x="${n.x + n.w / 2}" y="${n.y + 20}" text-anchor="middle" fill="#111318" font-size="10" font-weight="600" font-family="IBM Plex Sans, sans-serif">${esc(n.t)}</text>`;
+          s += `<text x="${n.x + n.w / 2}" y="${n.y + 35}" text-anchor="middle" fill="#5A6270" font-size="8.5" font-family="IBM Plex Mono, monospace">${esc(n.s)}</text>`;
+          s += `<text x="${n.x + n.w / 2}" y="${n.y + 48}" text-anchor="middle" fill="${stroke}" font-size="8" font-weight="600" font-family="IBM Plex Mono, monospace">${esc(n.p)}</text>`;
+          s += `</g>`;
+        });
+        svgEl.innerHTML = s;
+        const showNode = (idx) => {
+          const n = cfg.nodes[idx];
+          svgEl.querySelectorAll('.arch-node').forEach((g, gi) => g.classList.toggle('active', gi === idx));
+          document.getElementById('arch-detail').textContent = `${n.t} | Shape: ${n.s} | Precision: ${n.p} | Ops: ${n.op} | Buffer: ${n.buf}`;
+        };
+        showNode(0);
+        svgEl.querySelectorAll('.arch-node').forEach(g => {
+          const idx = Number(g.dataset.idx);
+          g.addEventListener('mouseenter', () => showNode(idx));
+          g.addEventListener('click', () => showNode(idx));
+        });
+      }
+      document.querySelectorAll('#arch-family-btns .p-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#arch-family-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
+          renderArchDiagram(b.dataset.fam);
+        });
+      });
+      renderArchDiagram('v20');
 
       /* Data Hydration */
       async function loadMetrics() {
