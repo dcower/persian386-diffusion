@@ -39,7 +39,7 @@ function parseModel(buf) {
   const version = dv.getUint32(off, true); off += 4;
   const ddim_steps = dv.getUint32(off, true); off += 4;
   const num_layers = dv.getUint32(off, true); off += 4;
-  if (ddim_steps > MAX_STEPS || num_layers !== NUM_LAYERS || (version !== 1 && version !== 2)) {
+  if (ddim_steps > MAX_STEPS || (num_layers !== 11 && num_layers !== 15) || (version !== 1 && version !== 2)) {
     throw new Error('Unsupported PERSIAN.BIN config');
   }
 
@@ -87,7 +87,7 @@ function parseModel(buf) {
   }
 
   const layers = [];
-  for (let i = 0; i < NUM_LAYERS; i++) layers.push(readConv3x3(true));
+  for (let i = 0; i < num_layers; i++) layers.push(readConv3x3(true));
 
   const attn = [];
   if (flags & 2) {
@@ -110,7 +110,7 @@ function parseModel(buf) {
     for (let i = 0; i < 5; i++) sr.push(readConv3x3(false));
   }
 
-  return { version, ddim_steps, cfg_scale_q8, flags, sched, layers, attn, sr };
+  return { version, ddim_steps, num_layers, cfg_scale_q8, flags, sched, layers, attn, sr };
 }
 
 function conv3x3_int8(inp, out, H, W, l, stepIdx, tbOffset, addRes) {
@@ -286,13 +286,16 @@ self.onmessage = async (e) => {
       const buf = await res.arrayBuffer();
       modelBytes = buf.byteLength;
       model = parseModel(buf);
+      const ch = model.num_layers === 11
+        ? [model.layers[1].out_c, model.layers[3].out_c, model.layers[5].out_c]
+        : [model.layers[1].out_c, model.layers[3].out_c, model.layers[5].out_c, model.layers[7].out_c];
       self.postMessage({
         type: 'loaded',
         bytes: modelBytes,
         ddim_steps: model.ddim_steps,
         flags: model.flags,
         cfg_scale_q8: model.cfg_scale_q8,
-        channels: [model.layers[1].out_c, model.layers[3].out_c, model.layers[5].out_c, model.layers[7].out_c]
+        channels: ch
       });
     } catch (err) {
       self.postMessage({ type: 'error', error: err.message });
@@ -331,6 +334,31 @@ self.onmessage = async (e) => {
     }
 
     function unetForward(x_in, eps_out, step, tb_offset) {
+      if (m.num_layers === 11) {
+        conv3x3_int8(x_in, buf_b, 32, 32, m.layers[0], step, tb_offset, 0);
+        conv3x3_int8(buf_b, buf_s1, 32, 32, m.layers[1], step, tb_offset, 0);
+        avgpool2x2(buf_s1, buf_a, c1, 32, 32);
+
+        conv3x3_int8(buf_a, buf_b, 16, 16, m.layers[2], step, tb_offset, 0);
+        conv3x3_int8(buf_b, buf_s2, 16, 16, m.layers[3], step, tb_offset, 0);
+        avgpool2x2(buf_s2, buf_a, c2, 16, 16);
+
+        conv3x3_int8(buf_a, buf_b, 8, 8, m.layers[4], step, tb_offset, 0);
+        conv3x3_int8(buf_b, buf_a, 8, 8, m.layers[5], step, tb_offset, 0);
+
+        upsample2x_nearest(buf_a, buf_b, c3, 8, 8);
+        buf_b.set(buf_s2, c3 * 16 * 16);
+        conv3x3_int8(buf_b, buf_a, 16, 16, m.layers[6], step, tb_offset, 0);
+        conv3x3_int8(buf_a, buf_b, 16, 16, m.layers[7], step, tb_offset, 0);
+
+        upsample2x_nearest(buf_b, buf_a, c2, 16, 16);
+        buf_a.set(buf_s1, c2 * 32 * 32);
+        conv3x3_int8(buf_a, buf_b, 32, 32, m.layers[8], step, tb_offset, 0);
+        conv3x3_int8(buf_b, buf_a, 32, 32, m.layers[9], step, tb_offset, 0);
+
+        conv3x3_int8(buf_a, eps_out, 32, 32, m.layers[10], step, tb_offset, 0);
+        return;
+      }
       conv3x3_int8(x_in, buf_b, 32, 32, m.layers[0], step, tb_offset, 0);
       conv3x3_int8(buf_b, buf_s1, 32, 32, m.layers[1], step, tb_offset, res);
       avgpool2x2(buf_s1, buf_a, c1, 32, 32);

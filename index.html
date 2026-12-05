@@ -499,6 +499,11 @@
         </div>
         <div class="crt-controls">
           <div class="crt-row">
+            <label for="model-select" style="font-size:0.8rem;color:var(--muted);">Model:</label>
+            <select id="model-select" class="crt-input" style="width:auto;min-width:190px;">
+              <option value="models/persian_v12.bin" selected>v12 — 64x64 Super-Res (2.8 MB)</option>
+              <option value="models/persian_v1.bin">v1 — 32x32 Baseline (125 KB)</option>
+            </select>
             <label for="seed-input" style="font-size:0.8rem;color:var(--muted);">Seed:</label>
             <input type="number" id="seed-input" class="crt-input" value="20" min="1" max="999999" />
             <button class="crt-btn-go" id="gen-btn" disabled>Generate Cat</button>
@@ -864,6 +869,7 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
       const canvas = document.getElementById('live-canvas');
       const ctx = canvas.getContext('2d');
       const logEl = document.getElementById('crt-log');
+      const modelSelect = document.getElementById('model-select');
       const seedInput = document.getElementById('seed-input');
       const genBtn = document.getElementById('gen-btn');
       const randBtn = document.getElementById('rand-btn');
@@ -987,7 +993,15 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         a.click();
       });
 
-      worker.postMessage({ type: 'load', url: 'PERSIAN.BIN' });
+      modelSelect.addEventListener('change', () => {
+        if (running) worker.postMessage({ type: 'cancel' });
+        modelInfo = null;
+        setBusy(false);
+        logEl.textContent = `C:\\PERSIAN> Loading ${modelSelect.value}...`;
+        worker.postMessage({ type: 'load', url: modelSelect.value });
+      });
+
+      worker.postMessage({ type: 'load', url: modelSelect.value });
     })();
   </script>
 </body>
