@@ -1,0 +1,12 @@
+# Build artifacts & raw datasets
+persian386
+CAT.BMP
+*.o
+*.exe
+*.EXE
+__pycache__/
+*.pyc
+data/*.npy
+out/persian_unet386.pt
+out/c_cats/
+.DS_Store

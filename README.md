@@ -1,0 +1,59 @@
+# PERSIAN386 — 386 / MS-DOS Persian Cat Diffusion Model
+
+A complete, end-to-end **image diffusion model** that generates 32×32 RGB images of **Persian cats**, engineered to run on an **Intel 80386 CPU** (no 387 FPU required) under **MS-DOS with 8MB RAM**.
+
+Live showcase: **https://dcower.github.io/persian386-diffusion/**
+
+## Hardware Target & Resource Budget
+
+| Resource | Target Limit | PERSIAN386 Usage |
+|---|---|---|
+| CPU | Intel 80386 (32-bit, no FPU) | Pure integer C99 (`int8` / `int16` / `int32` / `int64`) |
+| OS | MS-DOS + DPMI (CWSDPMI / DOS4GW) | VGA Mode 13h (`320×200×256`) + 24-bit `CAT.BMP` |
+| RAM | 8 MB | **~450 KB total** (125 KB weights + 230 KB buffers) |
+| Storage | 360 KB / 1.44 MB floppy | `PERSIAN.BIN` = **124.9 KB** (118,368 INT8 weights) |
+
+## Architecture
+
+- **Resolution**: 32×32 RGB (zoomed 6× to 192×192 centered on VGA Mode 13h with a 6×6×6 RGB DAC palette).
+- **Network**: 3-level Tiny U-Net (`16 → 32 → 64` channels, 11 `Conv3x3` layers, `ReLU6` activations, 20-step deterministic DDIM sampler).
+- **Zero-FPU Fixed-Point Tricks**:
+  - **BatchNorm folding**: All `BatchNorm2d` layers are algebraically folded into `Conv3x3` weights/biases at export time.
+  - **Precomputed time embeddings**: Sinusoidal + MLP time biases are precomputed for all 20 DDIM steps into Q8.8 `int16` tables.
+  - **Per-output-channel INT8 quantization**: `int8` weights with per-channel Q16.16 rescale factors and Q8.8 `int16` activations.
+  - **Pure-integer Gaussian PRNG**: `xorshift32` + Irwin-Hall ($n=12$) on `[-128, 127]` yields exact mean $0$, $\sigma = 256$ ($1.0$ in Q8.8) with zero floats.
+
+## Results
+
+### 386 Pure-Integer INT8 C Engine (`persian386.c` + `PERSIAN.BIN`)
+![386 INT8 C Engine Samples](out/c_int8_samples.png)
+
+### PyTorch Float32 Reference (Epoch 800, EMA)
+![PyTorch Float32 Samples](out/samples_ep0800.png)
+
+## Building & Running
+
+### MS-DOS (DJGPP + CWSDPMI)
+```sh
+gcc -O2 -march=i386 -Wall persian386.c -o PERSIAN.EXE
+PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN
+```
+
+### MS-DOS (OpenWatcom / DOS4GW)
+```sh
+wcl386 -3r -ox persian386.c -fe=PERSIAN.EXE
+```
+
+### Native Host (macOS / Linux)
+```sh
+cc -O2 -Wall persian386.c -o persian386
+./persian386 42 CAT.BMP PERSIAN.BIN
+```
+
+## Training Pipeline
+
+```sh
+uv run --with datasets --with pillow --with numpy python3 prepare_data.py
+uv run --with torch --with numpy --with pillow python3 train.py
+uv run --with torch --with numpy --with pillow python3 export_int8.py
+```
