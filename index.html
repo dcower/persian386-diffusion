@@ -548,6 +548,17 @@
             <button class="wb-btn" id="rand-btn" disabled>Random Cat</button>
             <button class="wb-btn" id="stop-btn" disabled>Stop</button>
           </div>
+          <div class="crt-row" id="coat-row" style="display:none;">
+            <label for="coat-select" style="font-size:0.76rem;color:var(--muted);">Coat:</label>
+            <select id="coat-select" class="crt-input" style="width:auto;min-width:150px;">
+              <option value="-1" selected>Any / Random</option>
+              <option value="0">White / Cream</option>
+              <option value="1">Ginger / Golden</option>
+              <option value="2">Silver / Gray</option>
+              <option value="3">Black / Smoke</option>
+              <option value="4">Calico / Tabby</option>
+            </select>
+          </div>
           <div class="crt-row">
             <span style="font-size:0.76rem;color:var(--muted);">Presets:</span>
             <button class="wb-btn preset-btn" data-seed="20">#20 Ginger</button>
@@ -594,7 +605,9 @@
 
           <div class="wb-stats">
             <div class="wb-stat"><div class="k">Final Loss<span class="tip" tabindex="0" data-tip="Final training noise-prediction loss (MSE or Min-SNR-weighted MSE; lower is better within the same schedule).">[?]</span></div><div class="v" id="st-loss">—</div></div>
-            <div class="wb-stat"><div class="k">386 INT8 Sim / FID<span class="tip" tabindex="0" data-tip="ResNet18 cosine similarity % (higher is better) and Fréchet Distance (lower is better) vs real Persian photos. v12–v18 are evaluated at native 64×64.">[?]</span></div><div class="v" id="st-sim">—</div></div>
+            <div class="wb-stat"><div class="k">386 INT8 Sim / FID<span class="tip" tabindex="0" data-tip="ResNet18 cosine similarity % (higher is better) and Fréchet Distance (lower is better) vs real Persian photos. v12–v19 are evaluated at native 64×64.">[?]</span></div><div class="v" id="st-sim">—</div></div>
+            <div class="wb-stat"><div class="k">ViT P(Persian)<span class="tip" tabindex="0" data-tip="Mean Persian breed probability (%) from a pretrained ViT breed classifier on the 386 INT8 samples.">[?]</span></div><div class="v" id="st-vit">—</div></div>
+            <div class="wb-stat"><div class="k">lap_var / Aligned FID<span class="tip" tabindex="0" data-tip="High-frequency Laplacian sharpness (higher = crisper fur) and canonical eye-nose aligned FID (lower = closer to real Persians).">[?]</span></div><div class="v" id="st-sharp">—</div></div>
             <div class="wb-stat"><div class="k">PERSIAN.BIN</div><div class="v" id="st-bin">—</div></div>
             <div class="wb-stat"><div class="k">RAM / Params<span class="tip" tabindex="0" data-tip="Peak 386 runtime RAM (INT8 weights + static activation buffers) out of the 8 MB MS-DOS / CWSDPMI budget.">[?]</span></div><div class="v" id="st-ram">—</div></div>
           </div>
@@ -718,6 +731,11 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         const sim = it.c_int8_sim ?? it.persian_sim;
         const fid = it.c_int8_fid ?? it.persian_fid;
         document.getElementById('st-sim').textContent = (sim != null ? `${Number(sim).toFixed(1)}%` : '—') + (fid != null ? ` / ${Number(fid).toFixed(0)}` : '');
+        const vit = it.c_int8_vit_persian ?? it.pt_vit_persian;
+        document.getElementById('st-vit').textContent = vit != null ? `${Number(vit).toFixed(1)}%` : '—';
+        const lap = it.c_int8_lap_var ?? it.pt_lap_var;
+        const afid = it.c_int8_aligned_fid ?? it.pt_aligned_fid;
+        document.getElementById('st-sharp').textContent = (lap != null ? Number(lap).toFixed(4) : '—') + (afid != null ? ` / ${Number(afid).toFixed(0)}` : '');
         document.getElementById('st-bin').textContent = it.bin_kb != null ? `${it.bin_kb} KB` : '—';
         const ram = it.ram_kb != null ? `~${it.ram_kb} KB` : '—';
         const pr = it.params != null ? `${Math.round(it.params / 1000)}K` : '—';
@@ -965,7 +983,7 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         modelInfo = null;
         pendingSeed = seedToRun;
         setBusy(false);
-        worker = new Worker('persian_worker.js?v=2');
+        worker = new Worker('persian_worker.js?v=3');
         worker.onmessage = onWorkerMessage;
         logEl.textContent = `C:\\PERSIAN> Loading ${url}...`;
         worker.postMessage({ type: 'load', url });
@@ -979,17 +997,22 @@ PERSIAN.EXE 42 CAT.BMP PERSIAN.BIN</code></pre>
         }
         setBusy(true);
         dlBtn.disabled = true;
+        const coatSel = document.getElementById('coat-select');
+        const classIdx = (document.getElementById('coat-row').style.display !== 'none' && Number(coatSel.value) >= 0)
+          ? Number(coatSel.value) : null;
         logEl.textContent =
-          `C:\\PERSIAN> PERSIAN.EXE ${seed} CAT.BMP PERSIAN.BIN\n` +
+          `C:\\PERSIAN> PERSIAN.EXE ${seed} CAT.BMP PERSIAN.BIN${classIdx != null ? ' ' + classIdx : ''}\n` +
           `Model: ${(modelInfo.bytes / 1024).toFixed(1)} KB (${modelInfo.channels.join('->')}, flags=${modelInfo.flags})\n` +
           `DDIM: 00/${modelInfo.ddim_steps} ...`;
-        worker.postMessage({ type: 'generate', seed: Number(seed) || 1 });
+        worker.postMessage({ type: 'generate', seed: Number(seed) || 1, classIdx });
       }
 
       function onWorkerMessage(e) {
         const m = e.data;
         if (m.type === 'loaded') {
           modelInfo = m;
+          const coatRow = document.getElementById('coat-row');
+          if (coatRow) coatRow.style.display = m.coat_cond ? 'flex' : 'none';
           setBusy(false);
           if (pendingSeed != null) {
             const s = pendingSeed;

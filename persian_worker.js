@@ -304,10 +304,11 @@ self.onmessage = async (e) => {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const buf = await res.arrayBuffer();
       modelBytes = buf.byteLength;
-      model = parseModel(buf);
+      const dv = new DataView(buf);
+      const binVer = dv.getUint32(8, true);
 
       try {
-        const wRes = await fetch('persian386.wasm?v=1');
+        const wRes = await fetch('persian386.wasm?v=2');
         if (wRes.ok) {
           const wBuf = await wRes.arrayBuffer();
           const { instance } = await WebAssembly.instantiate(wBuf);
@@ -324,6 +325,28 @@ self.onmessage = async (e) => {
         wasmEx = null;
       }
 
+      if (binVer >= 3) {
+        if (!wasmEx) throw new Error('PERSIAN.BIN v' + binVer + ' requires WebAssembly');
+        model = {
+          version: binVer,
+          ddim_steps: wasmEx.wasm_get_ddim_steps(),
+          flags: wasmEx.wasm_get_flags(),
+          cfg_scale_q8: wasmEx.wasm_get_cfg_q8()
+        };
+        self.postMessage({
+          type: 'loaded',
+          bytes: modelBytes,
+          ddim_steps: model.ddim_steps,
+          flags: model.flags,
+          cfg_scale_q8: model.cfg_scale_q8,
+          out_size: wasmEx.wasm_get_out_size(),
+          channels: ['v' + binVer],
+          wasm: true
+        });
+        return;
+      }
+
+      model = parseModel(buf);
       const ch = model.num_layers === 11
         ? [model.layers[1].out_c, model.layers[3].out_c, model.layers[5].out_c]
         : [model.layers[1].out_c, model.layers[3].out_c, model.layers[5].out_c, model.layers[7].out_c];
@@ -333,6 +356,7 @@ self.onmessage = async (e) => {
         ddim_steps: model.ddim_steps,
         flags: model.flags,
         cfg_scale_q8: model.cfg_scale_q8,
+        out_size: wasmEx ? wasmEx.wasm_get_out_size() : ((model.flags & (4 | 64)) ? 64 : 32),
         channels: ch,
         wasm: !!wasmEx
       });
@@ -350,26 +374,32 @@ self.onmessage = async (e) => {
       const steps = ex.wasm_get_ddim_steps();
       const flags = ex.wasm_get_flags();
       const outSize = ex.wasm_get_out_size();
+      const stepSize = ex.wasm_get_step_size ? ex.wasm_get_step_size() : 32;
       const t0 = performance.now();
-      ex.wasm_start((msg.seed >>> 0) || 1);
+      const seed = (msg.seed >>> 0) || 1;
+      if (ex.wasm_start_class && msg.classIdx != null) {
+        ex.wasm_start_class(seed, msg.classIdx | 0);
+      } else {
+        ex.wasm_start(seed);
+      }
       for (let step = 0; step < steps; step++) {
         if (cancelFlag) {
           self.postMessage({ type: 'cancelled' });
           return;
         }
         const ptr = ex.wasm_step(step);
-        const x0View = new Int16Array(ex.memory.buffer, ptr, 3 * 32 * 32);
-        const rgb32 = q88ToRgb(x0View, 32);
+        const x0View = new Int16Array(ex.memory.buffer, ptr, 3 * stepSize * stepSize);
+        const rgbStep = q88ToRgb(x0View, stepSize);
         self.postMessage({
           type: 'step',
           step: step + 1,
           total: steps,
           elapsedMs: Math.round(performance.now() - t0),
-          rgb: rgb32,
-          size: 32
-        }, [rgb32.buffer]);
+          rgb: rgbStep,
+          size: stepSize
+        }, [rgbStep.buffer]);
       }
-      if (flags & 4) {
+      if ((flags & (4 | 32 | 64)) || outSize > stepSize) {
         self.postMessage({ type: 'sr_start', elapsedMs: Math.round(performance.now() - t0) });
       }
       const outPtr = ex.wasm_finish_sr();
