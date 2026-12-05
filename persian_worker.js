@@ -25,6 +25,8 @@ const EXP_LUT = new Uint16Array([
 
 let model = null;
 let wasmEx = null;
+let wasmMod = null;
+const binCache = new Map();
 let modelBytes = 0;
 let cancelFlag = false;
 
@@ -300,18 +302,28 @@ self.onmessage = async (e) => {
   }
   if (msg.type === 'load') {
     try {
-      const res = await fetch(msg.url || 'PERSIAN.BIN');
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const buf = await res.arrayBuffer();
+      const url = msg.url || 'PERSIAN.BIN';
+      let buf = binCache.get(url);
+      if (!buf) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        buf = await res.arrayBuffer();
+        binCache.set(url, buf);
+      }
       modelBytes = buf.byteLength;
       const dv = new DataView(buf);
       const binVer = dv.getUint32(8, true);
 
       try {
-        const wRes = await fetch('persian386.wasm?v=2');
-        if (wRes.ok) {
-          const wBuf = await wRes.arrayBuffer();
-          const { instance } = await WebAssembly.instantiate(wBuf);
+        if (!wasmMod) {
+          const wRes = await fetch('persian386.wasm?v=3');
+          if (wRes.ok) {
+            const wBuf = await wRes.arrayBuffer();
+            wasmMod = await WebAssembly.compile(wBuf);
+          }
+        }
+        if (wasmMod) {
+          const instance = await WebAssembly.instantiate(wasmMod);
           const ex = instance.exports;
           const ptr = ex.wasm_get_bin_buf();
           new Uint8Array(ex.memory.buffer, ptr, modelBytes).set(new Uint8Array(buf));
@@ -335,10 +347,13 @@ self.onmessage = async (e) => {
         };
         self.postMessage({
           type: 'loaded',
+          url,
+          binVer,
           bytes: modelBytes,
           ddim_steps: model.ddim_steps,
           flags: model.flags,
           cfg_scale_q8: model.cfg_scale_q8,
+          step_size: wasmEx.wasm_get_step_size ? wasmEx.wasm_get_step_size() : 32,
           out_size: wasmEx.wasm_get_out_size(),
           coat_cond: !!(wasmEx.wasm_get_num_classes && wasmEx.wasm_get_num_classes() >= 8),
           channels: ['v' + binVer],
@@ -353,11 +368,15 @@ self.onmessage = async (e) => {
         : [model.layers[1].out_c, model.layers[3].out_c, model.layers[5].out_c, model.layers[7].out_c];
       self.postMessage({
         type: 'loaded',
+        url,
+        binVer,
         bytes: modelBytes,
         ddim_steps: model.ddim_steps,
         flags: model.flags,
         cfg_scale_q8: model.cfg_scale_q8,
+        step_size: 32,
         out_size: wasmEx ? wasmEx.wasm_get_out_size() : ((model.flags & (4 | 64)) ? 64 : 32),
+        coat_cond: false,
         channels: ch,
         wasm: !!wasmEx
       });
