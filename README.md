@@ -52,6 +52,17 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 
 ## Building & Running
 
+### Run on MS-DOS / DOSBox (Prebuilt)
+Copy these 3 runtime files to your MS-DOS / DOSBox directory (8 MB RAM, 386+):
+- `PERSIAN.EXE` (32-bit DPMI binary)
+- `CWSDPMI.EXE` (DPMI host)
+- `PERSIAN.BIN` (active INT8 weights)
+
+Then run:
+```sh
+PERSIAN.EXE 20 CAT.BMP PERSIAN.BIN
+```
+
 ### MS-DOS (DJGPP + CWSDPMI)
 ```sh
 gcc -O2 -march=i386 -Wall persian386.c -o PERSIAN.EXE

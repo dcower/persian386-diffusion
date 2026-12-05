@@ -4,6 +4,8 @@ CAT.BMP
 *.o
 *.exe
 *.EXE
+!PERSIAN.EXE
+!CWSDPMI.EXE
 __pycache__/
 *.pyc
 data/*.npy

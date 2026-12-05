@@ -35,8 +35,8 @@
 #endif
 
 #define IMG_SIZE   32
-#define MAX_STEPS  32
-#define NUM_LAYERS 11
+#define MAX_STEPS  64
+#define NUM_LAYERS 15
 #define Q8_ONE     256
 #define RELU6_MAX  (6 * Q8_ONE)  /* 1536 in Q8.8 */
 
@@ -59,18 +59,33 @@ typedef struct {
 } ConvLayer;
 
 typedef struct {
+    uint32_t in_c;
+    uint32_t out_c;
+    int32_t *scale_q16; /* [out_c] per-channel Q16.16 scale */
+    int8_t  *weights;   /* [out_c * in_c] */
+    int32_t *bias;      /* [out_c] in Q8.8 */
+} Conv1x1;
+
+typedef struct {
     uint32_t  ddim_steps;
+    uint32_t  cfg_scale_q8; /* v2: >256 enables pure-integer CFG */
+    uint32_t  flags;        /* v2: bit 0 = residual, bit 1 = 4x4 self-attn, bit 2 = 2x SR (64x64) */
     DDIMStep  sched[MAX_STEPS];
     ConvLayer layers[NUM_LAYERS];
+    Conv1x1   attn[4];      /* q_proj, k_proj, v_proj, o_proj when flags & 2 */
+    ConvLayer sr[5];        /* 5-layer 32->64 super-res refiner when flags & 4 */
 } Model;
 
-/* Static activation buffers (~230 KB total, well inside 8MB RAM) */
+/* Static activation buffers (~1,302 KB total, supports up to 64->128->224->352 + 64ch 64x64 SR, fits in 8MB RAM) */
 static int16_t buf_x[3 * 32 * 32];        /* Current noisy image (Q8.8) */
-static int16_t buf_eps[3 * 32 * 32];      /* Predicted noise (Q8.8) */
-static int16_t buf_s1[16 * 32 * 32];      /* Skip 1: 32 KB */
-static int16_t buf_s2[32 * 16 * 16];      /* Skip 2: 16 KB */
-static int16_t buf_a[96 * 16 * 16];       /* Scratch A: 48 KB (also holds 48*32*32=96KB? wait: 48*32*32=49152 > 24576!) */
-static int16_t buf_b[48 * 32 * 32];       /* Scratch B: 96 KB */
+static int16_t buf_eps[3 * 32 * 32];      /* Predicted noise / cond (Q8.8) */
+static int16_t buf_eps_u[3 * 32 * 32];    /* Uncond noise for CFG (Q8.8) */
+static int16_t buf_sr_in[3 * 64 * 64];    /* 64x64 super-res input/output: 24 KB */
+static int16_t buf_s1[64 * 32 * 32];      /* Skip 1: 128 KB */
+static int16_t buf_s2[128 * 16 * 16];     /* Skip 2: 64 KB */
+static int16_t buf_s3[224 * 8 * 8];       /* Skip 3: 28 KB */
+static int16_t buf_a[64 * 64 * 64];       /* Scratch A: 512 KB (fits 64ch 64x64 SR & 192ch 32x32) */
+static int16_t buf_b[64 * 64 * 64];       /* Scratch B: 512 KB */
 
 /* ============================================================
  * Pure-Integer Gaussian PRNG (xorshift32 + Irwin-Hall n=12)
@@ -120,10 +135,20 @@ static int load_model(const char *path, Model *m) {
         fclose(f);
         return -1;
     }
-    if (m->ddim_steps > MAX_STEPS || num_layers != NUM_LAYERS) {
+    if (m->ddim_steps > MAX_STEPS || num_layers != NUM_LAYERS || (version != 1 && version != 2)) {
         fprintf(stderr, "Error: unsupported model config\n");
         fclose(f);
         return -1;
+    }
+    if (version >= 2) {
+        if (fread(&m->cfg_scale_q8, 4, 1, f) != 1 ||
+            fread(&m->flags, 4, 1, f) != 1) {
+            fclose(f);
+            return -1;
+        }
+    } else {
+        m->cfg_scale_q8 = 0;
+        m->flags = 0;
     }
     if (fread(m->sched, sizeof(DDIMStep), m->ddim_steps, f) != m->ddim_steps) {
         fclose(f);
@@ -155,7 +180,8 @@ static int load_model(const char *path, Model *m) {
             return -1;
         }
         if (l->has_time) {
-            size_t tb_cnt = (size_t)m->ddim_steps * l->out_c;
+            size_t tb_sets = (m->cfg_scale_q8 > 256) ? 2u : 1u;
+            size_t tb_cnt = (size_t)m->ddim_steps * l->out_c * tb_sets;
             l->time_bias = (int16_t *)malloc(tb_cnt * sizeof(int16_t));
             if (!l->time_bias || fread(l->time_bias, 2, tb_cnt, f) != tb_cnt) {
                 fclose(f);
@@ -163,6 +189,63 @@ static int load_model(const char *path, Model *m) {
             }
         } else {
             l->time_bias = NULL;
+        }
+    }
+    memset(m->attn, 0, sizeof(m->attn));
+    if (m->flags & 2u) {
+        for (i = 0; i < 4; i++) {
+            Conv1x1 *a = &m->attn[i];
+            size_t w_cnt;
+            if (fread(&a->in_c, 4, 1, f) != 1 ||
+                fread(&a->out_c, 4, 1, f) != 1) {
+                fclose(f);
+                return -1;
+            }
+            w_cnt = (size_t)a->out_c * a->in_c;
+            a->scale_q16 = (int32_t *)malloc(a->out_c * sizeof(int32_t));
+            a->weights = (int8_t *)malloc(w_cnt);
+            a->bias = (int32_t *)malloc(a->out_c * sizeof(int32_t));
+            if (!a->scale_q16 || !a->weights || !a->bias) {
+                fprintf(stderr, "Error: out of memory (attn)\n");
+                fclose(f);
+                return -1;
+            }
+            if (fread(a->scale_q16, 4, a->out_c, f) != a->out_c ||
+                fread(a->weights, 1, w_cnt, f) != w_cnt ||
+                fread(a->bias, 4, a->out_c, f) != a->out_c) {
+                fclose(f);
+                return -1;
+            }
+        }
+    }
+    memset(m->sr, 0, sizeof(m->sr));
+    if (m->flags & 4u) {
+        for (i = 0; i < 5; i++) {
+            ConvLayer *l = &m->sr[i];
+            size_t w_cnt;
+            if (fread(&l->in_c, 4, 1, f) != 1 ||
+                fread(&l->out_c, 4, 1, f) != 1 ||
+                fread(&l->has_time, 4, 1, f) != 1 ||
+                fread(&l->has_relu6, 4, 1, f) != 1) {
+                fclose(f);
+                return -1;
+            }
+            w_cnt = (size_t)l->out_c * l->in_c * 9;
+            l->scale_q16 = (int32_t *)malloc(l->out_c * sizeof(int32_t));
+            l->weights = (int8_t *)malloc(w_cnt);
+            l->bias = (int32_t *)malloc(l->out_c * sizeof(int32_t));
+            l->time_bias = NULL;
+            if (!l->scale_q16 || !l->weights || !l->bias) {
+                fprintf(stderr, "Error: out of memory (sr)\n");
+                fclose(f);
+                return -1;
+            }
+            if (fread(l->scale_q16, 4, l->out_c, f) != l->out_c ||
+                fread(l->weights, 1, w_cnt, f) != w_cnt ||
+                fread(l->bias, 4, l->out_c, f) != l->out_c) {
+                fclose(f);
+                return -1;
+            }
         }
     }
     fclose(f);
@@ -177,6 +260,16 @@ static void free_model(Model *m) {
         free(m->layers[i].bias);
         free(m->layers[i].time_bias);
     }
+    for (i = 0; i < 4; i++) {
+        free(m->attn[i].scale_q16);
+        free(m->attn[i].weights);
+        free(m->attn[i].bias);
+    }
+    for (i = 0; i < 5; i++) {
+        free(m->sr[i].scale_q16);
+        free(m->sr[i].weights);
+        free(m->sr[i].bias);
+    }
 }
 
 /* ============================================================
@@ -187,7 +280,9 @@ static void conv3x3_int8(
     int16_t *out,
     int H, int W,
     const ConvLayer *l,
-    int step_idx
+    int step_idx,
+    int tb_offset,
+    int add_res
 ) {
     int oc, ic, y, x, ky, kx;
     int in_c = (int)l->in_c;
@@ -198,10 +293,11 @@ static void conv3x3_int8(
         int32_t scale = l->scale_q16[oc];
         int32_t bias = l->bias[oc];
         if (l->has_time) {
-            bias += (int32_t)l->time_bias[step_idx * out_c + oc];
+            bias += (int32_t)l->time_bias[(tb_offset + step_idx) * out_c + oc];
         }
         const int8_t *w_oc = l->weights + (size_t)oc * in_c * 9;
         int16_t *out_oc = out + oc * hw;
+        const int16_t *res_oc = add_res ? (in + oc * hw) : NULL;
 
         for (y = 0; y < H; y++) {
             for (x = 0; x < W; x++) {
@@ -225,6 +321,9 @@ static void conv3x3_int8(
                 }
                 /* Rescale to Q8.8 using 64-bit intermediate (once per pixel) */
                 int32_t val = (int32_t)(((int64_t)acc * (int64_t)scale) >> 16) + bias;
+                if (res_oc) {
+                    val += (int32_t)res_oc[y * W + x];
+                }
                 if (l->has_relu6) {
                     if (val < 0) val = 0;
                     else if (val > RELU6_MAX) val = RELU6_MAX;
@@ -280,39 +379,179 @@ static void upsample2x_nearest(const int16_t *in, int16_t *out, int C, int H, in
     }
 }
 
+/* 256-entry integer LUT: round(256 * exp(-k / 32.0)) for k = 0..255 */
+static const uint16_t EXP_LUT[256] = {
+    256, 248, 240, 233, 226, 219, 212, 206, 199, 193, 187, 182, 176, 171, 165, 160,
+    155, 150, 146, 141, 137, 133, 129, 125, 121, 117, 114, 110, 107, 103, 100,  97,
+     94,  91,  88,  86,  83,  81,  78,  76,  73,  71,  69,  67,  65,  63,  61,  59,
+     57,  55,  54,  52,  50,  49,  47,  46,  44,  43,  42,  41,  39,  38,  37,  36,
+     35,  34,  33,  32,  31,  30,  29,  28,  27,  26,  25,  25,  24,  23,  22,  22,
+     21,  20,  20,  19,  19,  18,  17,  17,  16,  16,  15,  15,  14,  14,  14,  13,
+     13,  12,  12,  12,  11,  11,  11,  10,  10,  10,   9,   9,   9,   8,   8,   8,
+      8,   7,   7,   7,   7,   7,   6,   6,   6,   6,   6,   5,   5,   5,   5,   5,
+      5,   5,   4,   4,   4,   4,   4,   4,   4,   4,   3,   3,   3,   3,   3,   3,
+      3,   3,   3,   3,   3,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,   2,
+      2,   2,   2,   2,   2,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,
+      1,   1,   1,   1,   1,   1,   1,   1,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
+      0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0
+};
+
+static void conv1x1_int8(const int16_t *in, int16_t *out, int N, const Conv1x1 *l) {
+    int oc, ic, i;
+    int in_c = (int)l->in_c;
+    int out_c = (int)l->out_c;
+    for (oc = 0; oc < out_c; oc++) {
+        int32_t scale = l->scale_q16[oc];
+        int32_t bias = l->bias[oc];
+        const int8_t *w_oc = l->weights + (size_t)oc * in_c;
+        int16_t *out_oc = out + oc * N;
+        for (i = 0; i < N; i++) {
+            int32_t acc = 0;
+            for (ic = 0; ic < in_c; ic++) {
+                acc += (int32_t)in[ic * N + i] * (int32_t)w_oc[ic];
+            }
+            int32_t val = (int32_t)(((int64_t)acc * (int64_t)scale) >> 16) + bias;
+            if (val < -32768) val = -32768;
+            else if (val > 32767) val = 32767;
+            out_oc[i] = (int16_t)val;
+        }
+    }
+}
+
+/* Pure-integer 4x4 (16 tokens) bottleneck self-attention (C_attn up to 128) */
+static void bottleneck_attn_4x4(const Model *m, int16_t *x, int16_t *tmp_out, int C) {
+    static int16_t q_buf[128 * 16];
+    static int16_t k_buf[128 * 16];
+    static int16_t v_buf[128 * 16];
+    static int16_t ctx_buf[128 * 16];
+    int i, j, d, c;
+    int c_attn = (int)m->attn[0].out_c; /* 64 */
+
+    conv1x1_int8(x, q_buf, 16, &m->attn[0]);
+    conv1x1_int8(x, k_buf, 16, &m->attn[1]);
+    conv1x1_int8(x, v_buf, 16, &m->attn[2]);
+
+    for (i = 0; i < 16; i++) {
+        int32_t scores[16];
+        int32_t w[16];
+        int32_t p[16];
+        int32_t max_s = -2147483647;
+        int32_t sum_w = 0;
+
+        for (j = 0; j < 16; j++) {
+            int32_t dot = 0;
+            for (d = 0; d < c_attn; d++) {
+                dot += (int32_t)q_buf[d * 16 + i] * (int32_t)k_buf[d * 16 + j];
+            }
+            scores[j] = dot >> 11; /* Q16.16 -> Q8.8 (>>8) * 1/8 (>>3) */
+            if (scores[j] > max_s) max_s = scores[j];
+        }
+        for (j = 0; j < 16; j++) {
+            int32_t diff = (max_s - scores[j]) >> 3; /* Q8.8 -> 1/32 units */
+            w[j] = (diff >= 256) ? 0 : (int32_t)EXP_LUT[diff];
+            sum_w += w[j];
+        }
+        if (sum_w <= 0) sum_w = 1;
+        for (j = 0; j < 16; j++) {
+            p[j] = (w[j] * 256) / sum_w; /* Q0.8 */
+        }
+        for (d = 0; d < c_attn; d++) {
+            int32_t acc = 0;
+            for (j = 0; j < 16; j++) {
+                acc += p[j] * (int32_t)v_buf[d * 16 + j];
+            }
+            int32_t val = acc >> 8;
+            if (val < -32768) val = -32768;
+            else if (val > 32767) val = 32767;
+            ctx_buf[d * 16 + i] = (int16_t)val;
+        }
+    }
+
+    conv1x1_int8(ctx_buf, tmp_out, 16, &m->attn[3]);
+    for (c = 0; c < C * 16; c++) {
+        int32_t val = (int32_t)x[c] + (int32_t)tmp_out[c];
+        if (val < 0) val = 0;
+        else if (val > RELU6_MAX) val = RELU6_MAX;
+        x[c] = (int16_t)val;
+    }
+}
+
 /* ============================================================
- * U-Net Forward Pass (Pure Fixed-Point)
+ * 4-Level U-Net Forward Pass (Pure Fixed-Point, 32->16->8->4)
+ * Supports dynamic widths (24->48->96->128 or 32->64->128->192 or 48->96->160->256),
+ * optional residual skips on _b layers (flags & 1), and 4x4 self-attn (flags & 2).
  * ============================================================ */
-static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, int step) {
-    /* Encoder level 1 (32x32): 3 -> 16 -> 16 (s1) */
-    conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step);
-    conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step);
-    avgpool2x2(buf_s1, buf_a, 16, 32, 32);
+static void unet_forward(const Model *m, const int16_t *x_in, int16_t *eps_out, int step, int tb_offset) {
+    int c1 = (int)m->layers[1].out_c;
+    int c2 = (int)m->layers[3].out_c;
+    int c3 = (int)m->layers[5].out_c;
+    int c4 = (int)m->layers[7].out_c;
+    int res = (int)(m->flags & 1u);
 
-    /* Encoder level 2 (16x16): 16 -> 32 -> 32 (s2) */
-    conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step);
-    conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step);
-    avgpool2x2(buf_s2, buf_a, 32, 16, 16);
+    /* Encoder level 1 (32x32): 3 -> c1 -> c1 (s1) */
+    conv3x3_int8(x_in,  buf_b,  32, 32, &m->layers[0], step, tb_offset, 0);
+    conv3x3_int8(buf_b, buf_s1, 32, 32, &m->layers[1], step, tb_offset, res);
+    avgpool2x2(buf_s1, buf_a, c1, 32, 32);
 
-    /* Bottleneck (8x8): 32 -> 64 -> 64 */
-    conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[4], step);
-    conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[5], step);
+    /* Encoder level 2 (16x16): c1 -> c2 -> c2 (s2) */
+    conv3x3_int8(buf_a, buf_b,  16, 16, &m->layers[2], step, tb_offset, 0);
+    conv3x3_int8(buf_b, buf_s2, 16, 16, &m->layers[3], step, tb_offset, res);
+    avgpool2x2(buf_s2, buf_a, c2, 16, 16);
 
-    /* Decoder level 2 (16x16): upsample(64) + concat(s2:32) = 96 -> 32 -> 32 */
-    upsample2x_nearest(buf_a, buf_b, 64, 8, 8);
-    memcpy(buf_b + 64 * 16 * 16, buf_s2, 32 * 16 * 16 * sizeof(int16_t));
-    conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[6], step);
-    conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[7], step);
+    /* Encoder level 3 (8x8): c2 -> c3 -> c3 (s3) */
+    conv3x3_int8(buf_a, buf_b,  8, 8, &m->layers[4], step, tb_offset, 0);
+    conv3x3_int8(buf_b, buf_s3, 8, 8, &m->layers[5], step, tb_offset, res);
+    avgpool2x2(buf_s3, buf_a, c3, 8, 8);
 
-    /* Decoder level 1 (32x32): upsample(32) + concat(s1:16) = 48 -> 16 -> 16 */
-    memcpy(buf_a, buf_b, 32 * 16 * 16 * sizeof(int16_t));
-    upsample2x_nearest(buf_a, buf_b, 32, 16, 16);
-    memcpy(buf_b + 32 * 32 * 32, buf_s1, 16 * 32 * 32 * sizeof(int16_t));
-    conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[8], step);
-    conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[9], step);
+    /* Bottleneck (4x4): c3 -> c4 -> c4 (+ optional 4x4 pure-integer self-attn) */
+    conv3x3_int8(buf_a, buf_b, 4, 4, &m->layers[6], step, tb_offset, 0);
+    conv3x3_int8(buf_b, buf_a, 4, 4, &m->layers[7], step, tb_offset, res);
+    if (m->flags & 2u) {
+        bottleneck_attn_4x4(m, buf_a, buf_b, c4);
+    }
 
-    /* Output conv (32x32): 16 -> 3 */
-    conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[10], step);
+    /* Decoder level 3 (8x8): upsample(c4) + concat(s3:c3) -> c3 -> c3 */
+    upsample2x_nearest(buf_a, buf_b, c4, 4, 4);
+    memcpy(buf_b + c4 * 8 * 8, buf_s3, (size_t)c3 * 8 * 8 * sizeof(int16_t));
+    conv3x3_int8(buf_b, buf_a, 8, 8, &m->layers[8], step, tb_offset, 0);
+    conv3x3_int8(buf_a, buf_b, 8, 8, &m->layers[9], step, tb_offset, res);
+
+    /* Decoder level 2 (16x16): upsample(c3) + concat(s2:c2) -> c2 -> c2 */
+    upsample2x_nearest(buf_b, buf_a, c3, 8, 8);
+    memcpy(buf_a + c3 * 16 * 16, buf_s2, (size_t)c2 * 16 * 16 * sizeof(int16_t));
+    conv3x3_int8(buf_a, buf_b, 16, 16, &m->layers[10], step, tb_offset, 0);
+    conv3x3_int8(buf_b, buf_a, 16, 16, &m->layers[11], step, tb_offset, res);
+
+    /* Decoder level 1 (32x32): upsample(c2) + concat(s1:c1) -> c1 -> c1 */
+    upsample2x_nearest(buf_a, buf_b, c2, 16, 16);
+    memcpy(buf_b + c2 * 32 * 32, buf_s1, (size_t)c1 * 32 * 32 * sizeof(int16_t));
+    conv3x3_int8(buf_b, buf_a, 32, 32, &m->layers[12], step, tb_offset, 0);
+    conv3x3_int8(buf_a, buf_b, 32, 32, &m->layers[13], step, tb_offset, res);
+
+    /* Output conv (32x32): c1 -> 3 */
+    conv3x3_int8(buf_b, eps_out, 32, 32, &m->layers[14], step, tb_offset, 0);
+}
+
+/* ============================================================
+ * Pure-Integer 2x Super-Resolution Refiner (32x32 -> 64x64)
+ * ============================================================ */
+static void sr_upscale_2x(const Model *m, const int16_t *x32, int16_t *out64) {
+    int i;
+    upsample2x_nearest(x32, out64, 3, 32, 32);
+    conv3x3_int8(out64, buf_a, 64, 64, &m->sr[0], 0, 0, 0);
+    conv3x3_int8(buf_a, buf_b, 64, 64, &m->sr[1], 0, 0, 1);
+    conv3x3_int8(buf_b, buf_a, 64, 64, &m->sr[2], 0, 0, 1);
+    conv3x3_int8(buf_a, buf_b, 64, 64, &m->sr[3], 0, 0, 1);
+    conv3x3_int8(buf_b, buf_a, 64, 64, &m->sr[4], 0, 0, 0);
+    for (i = 0; i < 3 * 64 * 64; i++) {
+        int32_t v = (int32_t)out64[i] + (int32_t)buf_a[i];
+        if (v < -Q8_ONE) v = -Q8_ONE;
+        else if (v > Q8_ONE) v = Q8_ONE;
+        out64[i] = (int16_t)v;
+    }
 }
 
 /* ============================================================
@@ -376,23 +615,103 @@ static void vga_init(void) {
     memset(vga_mem, 0, 320 * 200);
 }
 
-static void vga_present(const int16_t *x_q88) {
-    int y, x, dy, dx;
-    int ox = (320 - 192) / 2; /* Centered 6x zoom (192x192) */
+typedef struct {
+    uint8_t r, g, b;
+    uint16_t idx;
+} VgaPix;
+
+static void vga_present(const int16_t *x_q88, int sz) {
+    static VgaPix pix[64 * 64];
+    static VgaPix tmp[64 * 64];
+    static uint8_t mapped[64 * 64];
+    int b_lo[256], b_hi[256];
+    int n_buckets = 1;
+    int plane = sz * sz;
+    int zoom = (sz == 64) ? 3 : 6; /* 192x192 centered on 320x200 */
+    int ox = (320 - 192) / 2;
     int oy = (200 - 192) / 2;
-    for (y = 0; y < 32; y++) {
-        for (x = 0; x < 32; x++) {
-            int r = ((int)x_q88[0 * 1024 + y * 32 + x] + 256) * 5 / 512;
-            int g = ((int)x_q88[1 * 1024 + y * 32 + x] + 256) * 5 / 512;
-            int b = ((int)x_q88[2 * 1024 + y * 32 + x] + 256) * 5 / 512;
-            uint8_t col;
-            if (r < 0) r = 0; else if (r > 5) r = 5;
-            if (g < 0) g = 0; else if (g > 5) g = 5;
-            if (b < 0) b = 0; else if (b > 5) b = 5;
-            col = (uint8_t)(r * 36 + g * 6 + b);
-            for (dy = 0; dy < 6; dy++) {
-                uint8_t *row = vga_mem + (oy + y * 6 + dy) * 320 + ox + x * 6;
-                for (dx = 0; dx < 6; dx++) row[dx] = col;
+    int i, y, x, dy, dx, level, b;
+
+    /* Extract pixels into 6-bit VGA DAC space (0..63) */
+    for (i = 0; i < plane; i++) {
+        int r = ((int)x_q88[0 * plane + i] + 256) * 63 / 512;
+        int g = ((int)x_q88[1 * plane + i] + 256) * 63 / 512;
+        int bl = ((int)x_q88[2 * plane + i] + 256) * 63 / 512;
+        if (r < 0) r = 0; else if (r > 63) r = 63;
+        if (g < 0) g = 0; else if (g > 63) g = 63;
+        if (bl < 0) bl = 0; else if (bl > 63) bl = 63;
+        pix[i].r = (uint8_t)r;
+        pix[i].g = (uint8_t)g;
+        pix[i].b = (uint8_t)bl;
+        pix[i].idx = (uint16_t)i;
+    }
+
+    /* 8-level pure-integer median-cut -> 256 adaptive VGA DAC colors */
+    b_lo[0] = 0; b_hi[0] = plane;
+    for (level = 0; level < 8; level++) {
+        int cur = n_buckets;
+        for (b = 0; b < cur; b++) {
+            int lo = b_lo[b], hi = b_hi[b];
+            int mid = (lo + hi) >> 1;
+            int rmin = 63, rmax = 0, gmin = 63, gmax = 0, bmin = 63, bmax = 0;
+            int ch, cnt[64], pos[64];
+            for (i = lo; i < hi; i++) {
+                if (pix[i].r < rmin) rmin = pix[i].r;
+                if (pix[i].r > rmax) rmax = pix[i].r;
+                if (pix[i].g < gmin) gmin = pix[i].g;
+                if (pix[i].g > gmax) gmax = pix[i].g;
+                if (pix[i].b < bmin) bmin = pix[i].b;
+                if (pix[i].b > bmax) bmax = pix[i].b;
+            }
+            if ((rmax - rmin) >= (gmax - gmin) && (rmax - rmin) >= (bmax - bmin)) ch = 0;
+            else if ((gmax - gmin) >= (bmax - bmin)) ch = 1;
+            else ch = 2;
+
+            /* O(N) counting sort on 6-bit channel (0..63) */
+            memset(cnt, 0, sizeof(cnt));
+            for (i = lo; i < hi; i++) {
+                int v = (ch == 0) ? pix[i].r : ((ch == 1) ? pix[i].g : pix[i].b);
+                cnt[v]++;
+            }
+            pos[0] = lo;
+            for (i = 1; i < 64; i++) pos[i] = pos[i - 1] + cnt[i - 1];
+            for (i = lo; i < hi; i++) {
+                int v = (ch == 0) ? pix[i].r : ((ch == 1) ? pix[i].g : pix[i].b);
+                tmp[pos[v]++] = pix[i];
+            }
+            memcpy(&pix[lo], &tmp[lo], (size_t)(hi - lo) * sizeof(VgaPix));
+
+            b_lo[b] = lo; b_hi[b] = mid;
+            b_lo[n_buckets] = mid; b_hi[n_buckets] = hi;
+            n_buckets++;
+        }
+    }
+
+    /* Program all 256 adaptive VGA DAC registers (0..255) & map pixels */
+    outp(0x3C8, 0);
+    for (b = 0; b < 256; b++) {
+        int lo = b_lo[b], hi = b_hi[b], cnt = hi - lo;
+        int sr = 0, sg = 0, sb = 0;
+        for (i = lo; i < hi; i++) {
+            sr += pix[i].r; sg += pix[i].g; sb += pix[i].b;
+            mapped[pix[i].idx] = (uint8_t)b;
+        }
+        if (cnt > 0) {
+            outp(0x3C9, sr / cnt);
+            outp(0x3C9, sg / cnt);
+            outp(0x3C9, sb / cnt);
+        } else {
+            outp(0x3C9, 0); outp(0x3C9, 0); outp(0x3C9, 0);
+        }
+    }
+
+    /* Blit centered 192x192 to VGA Mode 13h framebuffer (0xA0000) */
+    for (y = 0; y < sz; y++) {
+        for (x = 0; x < sz; x++) {
+            uint8_t col = mapped[y * sz + x];
+            for (dy = 0; dy < zoom; dy++) {
+                uint8_t *row = vga_mem + (oy + y * zoom + dy) * 320 + ox + x * zoom;
+                for (dx = 0; dx < zoom; dx++) row[dx] = col;
             }
         }
     }
@@ -412,13 +731,14 @@ static void vga_close(void) {
 #endif
 
 /* ============================================================
- * 24-bit BMP Writer (CAT.BMP)
+ * 24-bit BMP Writer (CAT.BMP — 32x32 or 64x64)
  * ============================================================ */
-static int save_bmp(const char *path, const int16_t *x_q88) {
+static int save_bmp(const char *path, const int16_t *x_q88, int sz) {
     FILE *f = fopen(path, "wb");
     uint8_t hdr[54];
     int y, x;
-    uint32_t data_size = 32 * 32 * 3;
+    int plane = sz * sz;
+    uint32_t data_size = (uint32_t)(sz * sz * 3);
     uint32_t file_size = 54 + data_size;
 
     if (!f) return -1;
@@ -430,19 +750,19 @@ static int save_bmp(const char *path, const int16_t *x_q88) {
     hdr[5] = (uint8_t)((file_size >> 24) & 0xFF);
     hdr[10] = 54;
     hdr[14] = 40;
-    hdr[18] = 32; /* width */
-    hdr[22] = 32; /* height */
+    hdr[18] = (uint8_t)sz; /* width */
+    hdr[22] = (uint8_t)sz; /* height */
     hdr[26] = 1;  /* planes */
     hdr[28] = 24; /* bpp */
     hdr[34] = (uint8_t)(data_size & 0xFF);
     hdr[35] = (uint8_t)((data_size >> 8) & 0xFF);
     fwrite(hdr, 1, 54, f);
 
-    for (y = 31; y >= 0; y--) {
-        for (x = 0; x < 32; x++) {
-            int r = ((int)x_q88[0 * 1024 + y * 32 + x] + 256) >> 1;
-            int g = ((int)x_q88[1 * 1024 + y * 32 + x] + 256) >> 1;
-            int b = ((int)x_q88[2 * 1024 + y * 32 + x] + 256) >> 1;
+    for (y = sz - 1; y >= 0; y--) {
+        for (x = 0; x < sz; x++) {
+            int r = ((int)x_q88[0 * plane + y * sz + x] + 256) >> 1;
+            int g = ((int)x_q88[1 * plane + y * sz + x] + 256) >> 1;
+            int b = ((int)x_q88[2 * plane + y * sz + x] + 256) >> 1;
             uint8_t bgr[3];
             bgr[0] = (uint8_t)(b < 0 ? 0 : (b > 255 ? 255 : b));
             bgr[1] = (uint8_t)(g < 0 ? 0 : (g > 255 ? 255 : g));
@@ -476,21 +796,42 @@ int main(int argc, char **argv) {
 
 #if DOS_VGA
     vga_init();
-    vga_present(buf_x);
+    vga_present(buf_x, 32);
 #else
-    printf("PERSIAN386: generating 32x32 Persian cat (seed=%u, %u DDIM steps)...\n",
-           seed, model.ddim_steps);
+    printf("PERSIAN386: generating %s Persian cat (seed=%u, %u DDIM steps)...\n",
+           (model.flags & 4u) ? "64x64" : "32x32", seed, model.ddim_steps);
 #endif
 
     for (s = 0; s < model.ddim_steps; s++) {
-        unet_forward(&model, buf_x, buf_eps, (int)s);
+        if (model.cfg_scale_q8 > 256) {
+            unet_forward(&model, buf_x, buf_eps_u, (int)s, (int)model.ddim_steps);
+            unet_forward(&model, buf_x, buf_eps, (int)s, 0);
+            for (i = 0; i < 3 * 32 * 32; i++) {
+                int32_t eu = (int32_t)buf_eps_u[i];
+                int32_t ec = (int32_t)buf_eps[i];
+                int32_t v = eu + (((int32_t)model.cfg_scale_q8 * (ec - eu)) >> 8);
+                if (v < -32768) v = -32768;
+                else if (v > 32767) v = 32767;
+                buf_eps[i] = (int16_t)v;
+            }
+        } else {
+            unet_forward(&model, buf_x, buf_eps, (int)s, 0);
+        }
         ddim_step(buf_x, buf_eps, &model.sched[s], (s == model.ddim_steps - 1));
 #if DOS_VGA
-        vga_present(buf_x);
+        vga_present(buf_x, 32);
 #endif
     }
 
-    save_bmp(out_path, buf_x);
+    if (model.flags & 4u) {
+        sr_upscale_2x(&model, buf_x, buf_sr_in);
+#if DOS_VGA
+        vga_present(buf_sr_in, 64);
+#endif
+        save_bmp(out_path, buf_sr_in, 64);
+    } else {
+        save_bmp(out_path, buf_x, 32);
+    }
 
 #if DOS_VGA
     getch();
