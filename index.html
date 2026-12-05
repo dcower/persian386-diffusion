@@ -987,7 +987,7 @@
       </div>
 
       <details class="arch-details" id="arch-details">
-        <summary>Inspect Model Architecture Figures (v1 – v24 · Interactive arXiv Vector Schematics)</summary>
+        <summary>Inspect Model Architecture Figures (v1 – v24 · Interactive Vector Schematics)</summary>
         <div class="arch-body">
           <div class="row" style="justify-content:space-between;margin-top:0.65rem;gap:0.5rem;">
             <div class="row" id="arch-family-btns">
@@ -2220,7 +2220,7 @@
       document.getElementById('n-x').addEventListener('input', updateNeuron);
       updateNeuron();
 
-      /* Interactive arXiv-Paper-Grade Model Architecture Figures (v1 - v24) via diagrams.js */
+      /* Interactive Model Architecture Figures (v1 - v24) via diagrams.js */
       function selectArchFamily(fam) {
         const target = (window.PersianDiagrams && window.PersianDiagrams.ARCH_FIGURES[fam]) ? fam : 'v20';
         document.querySelectorAll('#arch-family-btns .p-btn').forEach(x => {
@@ -2310,7 +2310,29 @@
       document.querySelectorAll('#coat-pills .hw-btn[data-coat]').forEach(x => x.classList.toggle('active', Number(x.dataset.coat) === coatIdx));
       crtBezel.classList.toggle('mode13', dispMode === 'mode13');
 
+      function initVgaDemoFallback() {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          if (stepFrames.length && stepFrames[stepFrames.length - 1].step > stepFrames[stepFrames.length - 1].total) return;
+          const tw = Math.round(img.naturalWidth / 4), th = Math.round(img.naturalHeight / 4);
+          const sz = Math.min(128, Math.max(32, tw));
+          const c = document.createElement('canvas');
+          c.width = sz; c.height = sz;
+          const cx = c.getContext('2d');
+          cx.drawImage(img, 3 * tw, 1 * th, tw, th, 0, 0, sz, sz);
+          const d = cx.getImageData(0, 0, sz, sz).data;
+          const rgb = new Uint8ClampedArray(sz * sz * 3);
+          for (let i = 0; i < sz * sz; i++) {
+            rgb[i * 3] = d[i * 4]; rgb[i * 3 + 1] = d[i * 4 + 1]; rgb[i * 3 + 2] = d[i * 4 + 2];
+          }
+          updateVgaDemo({ rgb, size: sz });
+        };
+        img.src = 'out/c_int8_samples.png';
+      }
+
       loadTray();
+      initVgaDemoFallback();
       loadMetrics().then(() => {
         startSingleJob(modelSelect.value, initialSeed, null);
       });

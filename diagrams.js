@@ -1,8 +1,8 @@
 /*
- * PERSIAN386 — Publication-Grade Technical Diagrams (NeurIPS / Distill.pub Style)
+ * PERSIAN386 — Technical Architecture & Evaluation Diagrams
  * Standalone module providing:
  *   1. Interactive Evaluation Pipeline SVG + Detailed Metrics Explainer (Act 1)
- *   2. 6 arXiv-Paper-Grade Interactive Model Architecture Figures (Act 2: v1..v24)
+ *   2. 6 Interactive Model Architecture Figures (Act 2: v1..v24)
  */
 (function (global) {
   'use strict';
@@ -16,7 +16,7 @@
   }
 
   /* =========================================================================
-   * SHARED PAPER PALETTE (arXiv pastel fills + crisp dark technical strokes)
+   * SHARED PAPER PALETTE (pastel fills + crisp dark technical strokes)
    * ========================================================================= */
   const PAL = {
     int16: { fill: '#DBEAFE', top: '#EFF6FF', side: '#BFDBFE', stroke: '#1D4ED8', text: '#1E3A8A' },
@@ -536,7 +536,7 @@
   }
 
   /* =========================================================================
-   * PART 2: NEURIPS / ARXIV-PAPER-GRADE MODEL ARCHITECTURE DIAGRAMS (ACT 2)
+   * PART 2: MODEL ARCHITECTURE DIAGRAMS (ACT 2)
    * Shared geometric primitives: 3D isometric tensor slabs, tapered trapezoids,
    * 3D PixelUnshuffle/PixelShuffle folding prisms, curved skip bridges with
    * concat/residual glyphs, multi-head attention diamonds, conditioning rails,
@@ -803,7 +803,7 @@
   }
 
   /* =========================================================================
-   * THE 6 ARXIV ARCHITECTURE DEFINITIONS
+   * THE 6 ARCHITECTURE DEFINITIONS
    * ========================================================================= */
   const ARCH_FIGURES = {
 
