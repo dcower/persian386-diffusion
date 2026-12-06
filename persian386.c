@@ -21,6 +21,8 @@
 #include <string.h>
 #include "persian_v3.h"
 #include "persian_v4.h"
+#include "persian_v5.h"
+#include "persian_v6.h"
 
 #if defined(__DJGPP__)
   #include <dpmi.h>
@@ -1216,6 +1218,135 @@ static int run_v4(const char *weights_path, const char *out_path, uint32_t seed,
     return 0;
 }
 
+static int run_v5(const char *weights_path, const char *out_path, uint32_t seed, int cls_id) {
+    FILE *f = fopen(weights_path, "rb");
+    uint8_t *bin_buf;
+    long flen;
+    ModelV5 m;
+    WorkV5 wk;
+    int16_t *work_mem, *out_rgb;
+    uint32_t i;
+    int out_sz;
+
+    if (!f) { fprintf(stderr, "Error: cannot open %s\n", weights_path); return 1; }
+    fseek(f, 0, SEEK_END);
+    flen = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    bin_buf = (uint8_t *)malloc((size_t)flen);
+    if (!bin_buf || fread(bin_buf, 1, (size_t)flen, f) != (size_t)flen) {
+        fprintf(stderr, "Error: failed to read %s (%ld bytes)\n", weights_path, flen);
+        free(bin_buf); fclose(f); return 1;
+    }
+    fclose(f);
+
+    if (v5_init_model(bin_buf, (size_t)flen, &m) != 0) {
+        fprintf(stderr, "Error: invalid PERSIAN.BIN v5\n");
+        free(bin_buf); return 1;
+    }
+    if (cls_id < 0 || (uint32_t)cls_id >= m.num_classes) cls_id = 1;
+
+    /* Contiguous 1132 KB allocation: pool(1024K) + out_rgb(96K) + z(0.5K) + w_tmp(12K) */
+    size_t n_work = 524288u + 49152u + 256u + 6144u;
+    work_mem = (int16_t *)malloc(n_work * sizeof(int16_t));
+    if (!work_mem) {
+        fprintf(stderr, "Error: out of memory (v5 work)\n");
+        free(bin_buf); return 1;
+    }
+    int16_t *p = work_mem;
+    wk.pool  = p; p += 524288u;
+    out_rgb  = p; p += 49152u;
+    wk.z     = p; p += 256u;
+    wk.w_tmp = p;
+
+    rng_state = seed ? seed : 1u;
+    for (i = 0; i < m.z_dim; i++) wk.z[i] = (int16_t)(rand_gauss_q88() << 3);
+
+#if DOS_VGA
+    vga_init();
+#else
+    printf("PERSIAN386 v5: generating %ux%u Single-Pass R3GAN Persian cat (seed=%u, class=%d/%u)...\n",
+           m.out_res, m.out_res, seed, cls_id, m.num_classes);
+#endif
+    out_sz = v5_generate(&m, &wk, wk.z, cls_id, out_rgb);
+#if DOS_VGA
+    vga_present(out_rgb, out_sz, V3_Q11_ONE, wk.pool);
+    getch();
+    vga_close();
+#endif
+    save_bmp(out_path, out_rgb, out_sz, V3_Q11_ONE);
+    printf("Saved %s (%dx%d)\n", out_path, out_sz, out_sz);
+    free(work_mem);
+    free(bin_buf);
+    return 0;
+}
+
+static int run_v6(const char *weights_path, const char *out_path, uint32_t seed, int cls_id) {
+    FILE *f = fopen(weights_path, "rb");
+    uint8_t *bin_buf;
+    long flen;
+    ModelV6 m;
+    WorkV6 wk;
+    int16_t *work_mem, *out_rgb;
+    uint32_t s;
+    int out_sz;
+
+    if (!f) { fprintf(stderr, "Error: cannot open %s\n", weights_path); return 1; }
+    fseek(f, 0, SEEK_END);
+    flen = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    bin_buf = (uint8_t *)malloc((size_t)flen);
+    if (!bin_buf || fread(bin_buf, 1, (size_t)flen, f) != (size_t)flen) {
+        fprintf(stderr, "Error: failed to read %s (%ld bytes)\n", weights_path, flen);
+        free(bin_buf); fclose(f); return 1;
+    }
+    fclose(f);
+
+    if (v6_init_model(bin_buf, (size_t)flen, &m) != 0) {
+        fprintf(stderr, "Error: invalid PERSIAN.BIN v6\n");
+        free(bin_buf); return 1;
+    }
+    if (cls_id < 0 || (uint32_t)cls_id >= m.num_classes) cls_id = 1;
+
+    /* Contiguous 1132 KB allocation: pool(1024K) + out_rgb(96K) + w_tmp(12K) */
+    size_t n_work = 524288u + 49152u + 6144u;
+    work_mem = (int16_t *)malloc(n_work * sizeof(int16_t));
+    if (!work_mem) {
+        fprintf(stderr, "Error: out of memory (v6 work)\n");
+        free(bin_buf); return 1;
+    }
+    wk.pool  = work_mem;
+    out_rgb  = work_mem + 524288u;
+    wk.w_tmp = out_rgb + 49152u;
+
+    rng_state = seed ? seed : 1u;
+    v6_reset_tokens(&m, &wk);
+
+#if DOS_VGA
+    vga_init();
+#else
+    printf("PERSIAN386 v6: generating %ux%u MaskGIT+VQGAN Persian cat (seed=%u, class=%d/%u, %u steps)...\n",
+           m.out_res, m.out_res, seed, cls_id, m.num_classes, m.mask_steps);
+#endif
+    for (s = 0; s < m.mask_steps; s++) {
+        v6_maskgit_step(&m, &wk, s, cls_id, xorshift32);
+#if DOS_VGA
+        out_sz = v6_vqgan_decode(&m, &wk, wk.preview, out_rgb);
+        vga_present(out_rgb, out_sz, V3_Q11_ONE, wk.pool);
+#endif
+    }
+    out_sz = v6_vqgan_decode(&m, &wk, wk.tokens, out_rgb);
+#if DOS_VGA
+    vga_present(out_rgb, out_sz, V3_Q11_ONE, wk.pool);
+    getch();
+    vga_close();
+#endif
+    save_bmp(out_path, out_rgb, out_sz, V3_Q11_ONE);
+    printf("Saved %s (%dx%d)\n", out_path, out_sz, out_sz);
+    free(work_mem);
+    free(bin_buf);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     Model model;
     uint32_t seed = 42, ver = 0;
@@ -1230,7 +1361,7 @@ int main(int argc, char **argv) {
     if (argc >= 4) weights_path = argv[3];
     if (argc >= 5) cls_id = parse_class_arg(argv[4]);
 
-    /* Peek version field to dispatch v3/v4 cleanly without allocating v2 buffers */
+    /* Peek version field to dispatch v3/v4/v5/v6 cleanly without allocating v2 buffers */
     probe = fopen(weights_path, "rb");
     if (probe) {
         char magic[8];
@@ -1239,12 +1370,10 @@ int main(int argc, char **argv) {
         }
         fclose(probe);
     }
-    if (ver == 3) {
-        return run_v3(weights_path, out_path, seed, cls_id);
-    }
-    if (ver == 4) {
-        return run_v4(weights_path, out_path, seed, cls_id);
-    }
+    if (ver == 3) return run_v3(weights_path, out_path, seed, cls_id);
+    if (ver == 4) return run_v4(weights_path, out_path, seed, cls_id);
+    if (ver == 5) return run_v5(weights_path, out_path, seed, cls_id);
+    if (ver == 6) return run_v6(weights_path, out_path, seed, cls_id);
 
     if (load_model(weights_path, &model) != 0) {
         return 1;

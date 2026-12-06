@@ -16,6 +16,8 @@
 #include <stddef.h>
 #include "persian_v3.h"
 #include "persian_v4.h"
+#include "persian_v5.h"
+#include "persian_v6.h"
 
 #define MAX_STEPS  64
 #define MAX_LAYERS 15
@@ -80,6 +82,10 @@ static ModelV3  g_v3_bad;
 static WorkV3   g_v3_wk;
 static ModelV4  g_v4;
 static WorkV4   g_v4_wk;
+static ModelV5  g_v5;
+static WorkV5   g_v5_wk;
+static ModelV6  g_v6;
+static WorkV6   g_v6_wk;
 static uint32_t g_bin_len = 0;
 static int32_t  g_cls_id  = 1;
 
@@ -177,6 +183,29 @@ int32_t wasm_init_model(uint32_t len) {
         g_v4_wk.v_u   = v3_rf_mem + 3072;
         g_v4_wk.z_tmp = v3_rf_mem + 4096;
         g_v4_wk.w_tmp = v3_rf_mem + 6144;
+        return 0;
+    }
+    if (g_model.version == 5) {
+        int rc = v5_init_model(g_bin_buf, len, &g_v5);
+        if (rc != 0) return rc;
+        g_model.ddim_steps   = 1;
+        g_model.num_layers   = g_v5.n_stages;
+        g_model.cfg_scale_q8 = g_v5.trunc_psi_q8;
+        g_model.flags        = g_v5.flags_v5;
+        g_v5_wk.pool  = g_pool;
+        g_v5_wk.z     = v3_rf_mem;
+        g_v5_wk.w_tmp = v3_rf_mem + 6144;
+        return 0;
+    }
+    if (g_model.version == 6) {
+        int rc = v6_init_model(g_bin_buf, len, &g_v6);
+        if (rc != 0) return rc;
+        g_model.ddim_steps   = g_v6.mask_steps;
+        g_model.num_layers   = g_v6.depth;
+        g_model.cfg_scale_q8 = g_v6.cfg_scale_q8;
+        g_model.flags        = g_v6.flags_v6;
+        g_v6_wk.pool  = g_pool;
+        g_v6_wk.w_tmp = v3_rf_mem + 6144;
         return 0;
     }
     g_model.ddim_steps = read_u32(p); p += 4;
@@ -339,6 +368,8 @@ EXPORT("wasm_get_step_size")   uint32_t wasm_get_step_size(void)   { return 32u;
 EXPORT("wasm_get_num_classes") uint32_t wasm_get_num_classes(void) {
     if (g_model.version == 3) return g_v3.num_classes;
     if (g_model.version == 4) return g_v4.num_classes;
+    if (g_model.version == 5) return g_v5.num_classes;
+    if (g_model.version == 6) return g_v6.num_classes;
     return 3u;
 }
 EXPORT("wasm_get_out_size")    uint32_t wasm_get_out_size(void) {
@@ -348,6 +379,12 @@ EXPORT("wasm_get_out_size")    uint32_t wasm_get_out_size(void) {
     }
     if (g_model.version == 4) {
         return (g_v4.flags_v4 & 1u) ? 128u : 64u;
+    }
+    if (g_model.version == 5) {
+        return g_v5.out_res;
+    }
+    if (g_model.version == 6) {
+        return g_v6.out_res;
     }
     return (g_model.flags & (4u | 32u | 64u)) ? 64u : 32u;
 }
@@ -667,6 +704,18 @@ int16_t *wasm_start_class(uint32_t seed, int32_t cls_id) {
         }
         return buf_x0;
     }
+    if (g_model.version == 5) {
+        if (g_cls_id < 0 || (uint32_t)g_cls_id >= g_v5.num_classes) g_cls_id = 1;
+        for (uint32_t i = 0; i < g_v5.z_dim; i++) g_v5_wk.z[i] = (int16_t)(rand_gauss_q88() << 3);
+        for (int i = 0; i < 3 * 32 * 32; i++) buf_x0[i] = g_v5_wk.z[i % (int)g_v5.z_dim] >> 3;
+        return buf_x0;
+    }
+    if (g_model.version == 6) {
+        if (g_cls_id < 0 || (uint32_t)g_cls_id >= g_v6.num_classes) g_cls_id = 1;
+        v6_reset_tokens(&g_v6, &g_v6_wk);
+        for (int i = 0; i < 3 * 32 * 32; i++) buf_x0[i] = 0;
+        return buf_x0;
+    }
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     for (int i = 0; i < 3 * 32 * 32; i++) {
         int16_t g = rand_gauss_q88();
@@ -713,6 +762,35 @@ int16_t *wasm_step(uint32_t s) {
                     int32_t v = (int32_t)src[sy * 64 + sx] + (int32_t)src[sy * 64 + sx + 1]
                               + (int32_t)src[(sy + 1) * 64 + sx] + (int32_t)src[(sy + 1) * 64 + sx + 1];
                     dst[y * 32 + x] = (int16_t)(v >> 5); /* /4 and >>3 (Q4.11 -> Q8.8) */
+                }
+            }
+        }
+        return buf_x0;
+    }
+    if (g_model.version == 5) {
+        int sz = v5_generate(&g_v5, &g_v5_wk, g_v5_wk.z, g_cls_id, buf_s1);
+        int stride = sz / 32;
+        for (int c = 0; c < 3; c++) {
+            const int16_t *src = buf_s1 + c * sz * sz;
+            int16_t *dst = buf_x0 + c * 1024;
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 32; x++) {
+                    dst[y * 32 + x] = src[(y * stride) * sz + (x * stride)] >> 3;
+                }
+            }
+        }
+        return buf_x0;
+    }
+    if (g_model.version == 6) {
+        v6_maskgit_step(&g_v6, &g_v6_wk, s, g_cls_id, xorshift32);
+        int sz = v6_vqgan_decode(&g_v6, &g_v6_wk, g_v6_wk.preview, buf_s1);
+        int stride = sz / 32;
+        for (int c = 0; c < 3; c++) {
+            const int16_t *src = buf_s1 + c * sz * sz;
+            int16_t *dst = buf_x0 + c * 1024;
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 32; x++) {
+                    dst[y * 32 + x] = src[(y * stride) * sz + (x * stride)] >> 3;
                 }
             }
         }
@@ -831,6 +909,17 @@ int16_t *wasm_finish_sr(void) {
         int n = 3 * sz * sz;
         for (int i = 0; i < n; i++) out_rgb[i] = out_rgb[i] >> 3; /* Q4.11 -> Q8.8 for JS */
         return out_rgb;
+    }
+    if (g_model.version == 5) {
+        int n = 3 * (int)g_v5.out_res * (int)g_v5.out_res;
+        for (int i = 0; i < n; i++) buf_s1[i] = buf_s1[i] >> 3; /* Q4.11 -> Q8.8 */
+        return buf_s1;
+    }
+    if (g_model.version == 6) {
+        int sz = v6_vqgan_decode(&g_v6, &g_v6_wk, g_v6_wk.tokens, buf_s1);
+        int n = 3 * sz * sz;
+        for (int i = 0; i < n; i++) buf_s1[i] = buf_s1[i] >> 3; /* Q4.11 -> Q8.8 */
+        return buf_s1;
     }
     int q11 = (g_model.flags & 8u) ? 1 : 0;
     int q_one = q11 ? 2048 : Q8_ONE;
