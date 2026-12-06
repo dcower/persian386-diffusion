@@ -277,8 +277,8 @@ static void v6_maskgit_step(
     int16_t *logits_u = wk->pool + 147456;
 
     int32_t cfg_s = (int32_t)m->cfg_scale_q8;
-    if (cfg_s > 256 && m->mask_steps > 1) {
-        cfg_s = 256 + (int32_t)(((int64_t)(cfg_s - 256) * (int64_t)s) / (int64_t)(m->mask_steps - 1));
+    if (cfg_s > 256 && m->mask_steps > 0) {
+        cfg_s = 256 + (int32_t)(((int64_t)(cfg_s - 256) * (int64_t)(s + 1)) / (int64_t)m->mask_steps);
     }
 
     v6_transformer_forward(m, wk, wk->tokens, cls_id, logits_c);
@@ -312,12 +312,12 @@ static void v6_maskgit_step(
         is_masked[n] = 1;
         n_masked++;
 
-        int32_t top_val[64], top_idx[64];
-        int tk = (top_k > 64) ? 64 : top_k;
+        int32_t top_val[256], top_idx[256];
+        int tk = (top_k > 256) ? 256 : top_k;
         if (tk < 1) tk = 1;
         for (int k = 0; k < tk; k++) { top_val[k] = -2147483647; top_idx[k] = 0; }
         for (int v = 0; v < V; v++) {
-            int32_t lv = ((int32_t)logits_c[v * N + n] * 256) / (int32_t)m->temp_q8;
+            int32_t lv = (int32_t)logits_c[v * N + n];
             if (lv > top_val[tk - 1]) {
                 int j = tk - 1;
                 while (j > 0 && lv > top_val[j - 1]) {
@@ -331,7 +331,7 @@ static void v6_maskgit_step(
         }
 
         int32_t max_l = top_val[0];
-        int32_t w[64], sum_w = 0;
+        int32_t w[256], sum_w = 0;
         for (int k = 0; k < tk; k++) {
             int32_t diff = (max_l - top_val[k]) >> 6;
             w[k] = (diff >= 256) ? 0 : (int32_t)V3_EXP_LUT[diff];
