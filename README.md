@@ -50,6 +50,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v21** | **Native 128×128 `LateESRGAN128` (`flags_v3=1`)** | 5,689.1 KB | ~6,681 KB | — | 82.9% / 198.1 *(128² 64-samp)* | **90.1% ViT P(Persian)**; 1:1 128×128 VGA 13h |
 | **v22** | **128×128 Real+RealVisXL Studio + 5-Coat Control (`num_classes=8`)** | 5,690.3 KB | ~6,682 KB | — | 88.8% / **141.3** *(128² 64-samp)* | `197.2` 16-samp Aligned FID; 5 coat classes |
 | **v23** | **8-Step Adversarial RF Distillation (`128×128`, 15× faster WASM)** | 5,688.1 KB | ~6,680 KB | — | **90.2%** / 143.4 *(128² 64-samp)* | **First >90% Sim** (`3.27s` WASM, `0.42s` native C, 5 coats) |
+| **v24** | 11-Block `16×16×4` Latent RF DiT + `f=4` GAN-VAE (`version=4`) | 5,732.4 KB | ~6,250 KB | 0.1383 | 68.7% / 434.1 *(128² 64-samp)* | Latent DiT paradigm comparison (`+3.2` FID vs FP32); `v23` remains champion |
 
 ## Results
 

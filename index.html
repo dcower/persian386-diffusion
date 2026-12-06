@@ -2259,6 +2259,8 @@
             }).join('');
             if (requestedModelUrl && Array.from(modelSelect.options).some(o => o.value === requestedModelUrl)) {
               modelSelect.value = requestedModelUrl;
+            } else if (Array.from(modelSelect.options).some(o => o.value === 'models/persian_v23.bin')) {
+              modelSelect.value = 'models/persian_v23.bin';
             }
           }
           if (iters.some(it => Number((it.id || '').slice(1)) >= 20)) {
