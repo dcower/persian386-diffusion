@@ -48,7 +48,8 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v19** | **ESRGAN386-64 (`flags=91`, PixelShuffle 2×)** | 5,659.7 KB | ~6,760 KB | — | 84.5% / 229.8 | Best 64×64 legacy Sim/FID (`pt 85.7% / 218.0`); 2.5× sharper |
 | **v20** | **Native 64×64 RF ADM-U-Net (`v3`, 9.34M `NF4-blk36`)** | 5,656.7 KB | ~6,649 KB | — | **86.6% / 145.5** *(64-samp)* | **89.6% ViT P(Persian)** (beats FP32 `86.1%`); 25-step Heun |
 | **v21** | **Native 128×128 `LateESRGAN128` (`flags_v3=1`)** | 5,689.1 KB | ~6,681 KB | — | 82.9% / 198.1 *(128² 64-samp)* | **90.1% ViT P(Persian)**; 1:1 128×128 VGA 13h |
-| **v22** | **128×128 Real+RealVisXL Studio + 5-Coat Control (`num_classes=8`)** | 5,690.3 KB | ~6,682 KB | — | **88.8% / 141.3** *(128² 64-samp)* | **All-time best FID & Sim** (`197.2` 16-samp Aligned FID); 5 coat classes |
+| **v22** | **128×128 Real+RealVisXL Studio + 5-Coat Control (`num_classes=8`)** | 5,690.3 KB | ~6,682 KB | — | 88.8% / **141.3** *(128² 64-samp)* | `197.2` 16-samp Aligned FID; 5 coat classes |
+| **v23** | **8-Step Adversarial RF Distillation (`128×128`, 15× faster WASM)** | 5,688.1 KB | ~6,680 KB | — | **90.2%** / 143.4 *(128² 64-samp)* | **First >90% Sim** (`3.27s` WASM, `0.42s` native C, 5 coats) |
 
 ## Results
 
