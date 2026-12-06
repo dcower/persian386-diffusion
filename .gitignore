@@ -1,6 +1,7 @@
 # Build artifacts & raw datasets
 persian386
 CAT.BMP
+CWSDPMI.SWP
 *.o
 *.exe
 *.EXE
@@ -9,6 +10,8 @@ CAT.BMP
 __pycache__/
 *.pyc
 data/*.npy
-out/persian_unet386.pt
+data/annotations*
+data_v2/
+out/*.pt
 out/c_cats/
 .DS_Store
