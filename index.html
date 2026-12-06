@@ -1767,7 +1767,7 @@
         setBenchMode('race');
         const s = Number(seedInput.value) || 20;
         const milestones = ['v1', 'v5', 'v10', 'v17', 'v19'];
-        ['v20', 'v21', 'v22', 'v23', 'v24', 'v25'].forEach(v => {
+        ['v20', 'v21', 'v22', 'v23', 'v24', 'v25', 'v26'].forEach(v => {
           if (Array.from(modelSelect.options).some(o => o.value.includes(`_${v}.bin`))) milestones.push(v);
         });
         runRace(milestones.map(v => ({ ver: v, url: `models/persian_${v}.bin`, seed: s })), it => it.ver);

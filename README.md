@@ -52,6 +52,7 @@ Live showcase: **https://dcower.github.io/persian386-diffusion/**
 | **v23** | **8-Step Adversarial RF Distillation (`128×128`, 15× faster WASM)** | 5,688.1 KB | ~6,680 KB | — | **90.2%** / 143.4 *(128² 64-samp)* | **First >90% Sim** (`3.27s` WASM, `0.42s` native C, 5 coats) |
 | **v24** | 11-Block `16×16×4` Latent RF DiT + `f=4` GAN-VAE (`version=4`) | 5,732.4 KB | ~6,250 KB | 0.1383 | 68.7% / 434.1 *(128² 64-samp)* | Latent DiT paradigm comparison (`+3.2` FID vs FP32); `v23` remains champion |
 | **v25** | **Karras Autoguidance + Disk-Streamed `64ch×8` Refiner (`flags_v3=6`)** | 6,119.1 KB | ~6,818 KB | 0.1445 | 88.8% / 150.4 *(128² 64-samp)* | Cleanest `128×128` fur (`2x2=1.126`); 2.2× faster (`5.42s` native C); `v23` remains default |
+| **v26** | **Single-Pass `128×128` Pure-Integer R3GAN / StyleGAN (`version=5`)** | 5,998.9 KB | ~6,800 KB | 1.51 | **93.4%** / 273.6 *(128² 64-samp)* | **Highest Sim (`93.4%`) & sharpest (`lap=0.0154`)** in 1 pass (`0.17s` C / `0.95s` WASM); `v23` remains default |
 
 ## Results
 
