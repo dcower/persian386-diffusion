@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PERSIAN386 — Pure-Integer Diffusion on a 1991 Intel 80386</title>
+  <title>PERSIAN386 — Pure-Integer Image Generation on a 1991 Intel 80386</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -332,15 +332,132 @@
     }
     #hc-chart { width: 100%; height: auto; display: block; background: var(--paper); border: 1px solid var(--rule); }
 
-    /* Act 2 Explainers */
+    /* Act 2 Interactive Labs (inspired by tactile hardware explainers) */
     .expl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
-    @media (max-width: 820px) { .expl-grid { grid-template-columns: 1fr; } }
-    .ram-track { display: flex; height: 22px; border: 1px solid var(--ink-3); background: var(--paper); overflow: hidden; }
-    .ram-seg { height: 100%; border-right: 1px solid var(--paper); cursor: help; }
-    .spec-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
-    .spec-item { border: 1px solid var(--rule); background: var(--paper); padding: 0.65rem 0.75rem; }
-    .spec-item h3 { margin: 0 0 0.25rem; font-size: 0.85rem; }
-    .spec-item p { margin: 0; font-size: 0.78rem; color: var(--ink-2); }
+    @media (max-width: 860px) { .expl-grid { grid-template-columns: 1fr; } }
+    .lab-card {
+      background: var(--paper-sub);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .lab-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.65rem; flex-wrap: wrap; }
+    .lab-title-row { display: flex; align-items: flex-start; gap: 0.55rem; }
+    .lab-num {
+      font-family: var(--mono); font-size: 0.7rem; font-weight: 700;
+      background: var(--ink); color: var(--paper); padding: 0.12rem 0.4rem;
+      border-radius: 2px; line-height: 1.3; flex-shrink: 0; margin-top: 0.1rem;
+    }
+    .lab-head h3 { margin: 0; font-size: 0.96rem; letter-spacing: -0.01em; }
+    .lab-sub { margin: 0.18rem 0 0; font-size: 0.79rem; color: var(--ink-2); max-width: 66ch; }
+    .ram-race-box {
+      position: relative; background: var(--paper); border: 1px solid var(--rule);
+      border-radius: 2px; padding: 0.7rem 0.75rem 1.35rem;
+    }
+    .ram-wall {
+      position: absolute; top: 0; bottom: 0; left: 46%; width: 2px; background: var(--red); z-index: 3; pointer-events: none;
+    }
+    .ram-wall-tag {
+      position: absolute; top: 3px; left: 5px; font-family: var(--mono); font-size: 0.62rem; font-weight: 700;
+      color: var(--red); background: rgba(255,255,255,0.92); padding: 0 3px; white-space: nowrap;
+    }
+    .ram-race-row { margin-bottom: 0.5rem; }
+    .ram-race-row:last-of-type { margin-bottom: 0; }
+    .ram-race-meta {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
+      font-family: var(--mono); font-size: 0.7rem; margin-bottom: 0.18rem;
+    }
+    .ram-race-track {
+      position: relative; height: 20px; background: #ECEFF4; border: 1px solid #CBD5E1;
+      border-radius: 2px; overflow: hidden; display: flex;
+    }
+    .ram-bar-oom { background: repeating-linear-gradient(-45deg, #DC2626, #DC2626 6px, #EF4444 6px, #EF4444 12px); height: 100%; }
+    .ram-bar-safe { background: #64748B; height: 100%; }
+    .ram-seg { height: 100%; border-right: 1px solid var(--paper); cursor: pointer; transition: opacity 80ms ease; }
+    .ram-seg:hover { opacity: 0.85; }
+    .ram-pill {
+      font-family: var(--mono); font-size: 0.64rem; font-weight: 700; padding: 0.06rem 0.35rem; border-radius: 2px;
+    }
+    .ram-pill.oom { background: #FEE2E2; color: #B91C1C; }
+    .ram-pill.ok { background: #DCFCE7; color: #15803D; }
+    .ram-axis {
+      position: relative; height: 14px; margin-top: 0.3rem; font-family: var(--mono); font-size: 0.62rem; color: var(--ink-3);
+    }
+    .ram-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+    .ram-axis span:first-child { transform: none; }
+    .ram-axis span:last-child { transform: translateX(-100%); }
+    .ram-inspect {
+      background: var(--paper); border: 1px solid var(--rule); border-left: 3px solid var(--cobalt);
+      padding: 0.4rem 0.6rem; font-family: var(--mono); font-size: 0.72rem; color: var(--ink);
+    }
+
+    /* Lab 02: NF4 Byte Inspector + MAC Tape */
+    .nf4-byte-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.45rem;
+      background: var(--paper); border: 1px solid var(--rule); padding: 0.4rem 0.55rem; border-radius: 2px;
+    }
+    .nf4-hex-pill {
+      font-family: var(--mono); font-size: 0.76rem; font-weight: 700;
+      background: var(--chassis); color: var(--green-hi); padding: 0.14rem 0.42rem; border-radius: 2px;
+    }
+    .nf4-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+    @media (max-width: 520px) { .nf4-grid { grid-template-columns: repeat(2, 1fr); } }
+    .nf4-card {
+      background: var(--paper); border: 1px solid #CBD5E1; border-radius: 2px;
+      padding: 0.42rem 0.38rem; cursor: pointer; text-align: left;
+      display: flex; flex-direction: column; gap: 0.14rem; font-family: var(--mono);
+      transition: border-color 80ms ease, background 80ms ease;
+    }
+    .nf4-card:hover { border-color: var(--amber); background: #FFFBEB; }
+    .nf4-card.is-zero { background: #F8FAFC; border-style: dashed; }
+    .nf4-card.is-neg { border-top: 2.5px solid #DC2626; }
+    .nf4-card.is-pos { border-top: 2.5px solid #16A34A; }
+    .nf4-pos { font-size: 0.6rem; color: var(--ink-3); display: flex; justify-content: space-between; }
+    .nf4-bits { font-size: 0.86rem; font-weight: 700; color: var(--ink); letter-spacing: 0.04em; }
+    .nf4-qval { font-size: 0.68rem; color: var(--cobalt); font-weight: 600; }
+    .nf4-act { font-size: 0.64rem; color: var(--ink-2); }
+    .nf4-prod { font-size: 0.68rem; font-weight: 700; color: var(--amber); }
+    .mac-tape-box {
+      background: var(--chassis); color: var(--lcd-ink); border: 1px solid var(--bezel);
+      border-radius: 2px; padding: 0.5rem 0.65rem; font-family: var(--mono); font-size: 0.71rem;
+    }
+    .mac-tape-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; color: #9CA3AF; font-size: 0.65rem; }
+    .zero-fpu-pill { background: #14532D; color: #86EFAC; padding: 0.08rem 0.38rem; border-radius: 2px; font-weight: 700; }
+    .mac-tape { display: flex; flex-wrap: wrap; align-items: center; gap: 0.28rem; margin-bottom: 0.38rem; }
+    .mac-step {
+      background: var(--recess); border: 1px solid var(--bezel); padding: 0.16rem 0.36rem; border-radius: 2px;
+      display: inline-flex; flex-direction: column; line-height: 1.25;
+    }
+    .mac-step em { font-style: normal; font-size: 0.58rem; color: #9CA3AF; }
+    .mac-step strong { font-size: 0.72rem; color: var(--green-hi); }
+    .mac-step.is-final { border-color: var(--amber); }
+    .mac-step.is-final strong { color: #FDBA74; }
+
+    /* Lab 03: VGA Median-Cut & Bayer Lab */
+    .vga-stage-row { display: flex; gap: 0.85rem; align-items: flex-start; flex-wrap: wrap; }
+    .vga-plate { text-align: center; flex: 1; min-width: 132px; }
+    .vga-plate canvas {
+      width: 144px; height: 144px; max-width: 100%; image-rendering: pixelated;
+      border: 1px solid var(--ink-3); background: #000; display: block; margin: 0 auto 0.25rem;
+    }
+    .vga-swatch-strip {
+      display: flex; height: 14px; border: 1px solid var(--ink-3); border-radius: 1px; overflow: hidden; background: #000;
+    }
+    .vga-rmse-bar {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem;
+      background: var(--paper); border: 1px solid var(--rule); padding: 0.35rem 0.55rem;
+      font-family: var(--mono); font-size: 0.7rem;
+    }
+
+    /* Lab 04: Zero-FPU Math Primitives Lab */
+    .prim-body { background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; padding: 0.7rem; }
+    .prim-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 0.85rem; align-items: center; }
+    @media (max-width: 720px) { .prim-grid { grid-template-columns: 1fr; } }
+    .stat-chip.warn-collapse { border-color: #FCA5A5; background: #FEF2F2; }
+    .stat-chip.warn-collapse .sv { color: #B91C1C; }
 
     /* Act 3 DOS Specimen Grid */
     .dos-grid {
@@ -701,15 +818,15 @@
     </header>
 
     <p class="hero-sub">
-      Pure-integer image diffusion engineered from scratch for a 1991 386 PC — no GPU, no math coprocessor, no floating point. Running bit-exact in your browser via 71 KB WebAssembly.
+      Pure-integer image generation built from scratch for a 1991 Intel 80386 under MS-DOS with 8 MB RAM — zero GPU, zero FPU, zero floats. Twenty-seven generations across four paradigms (Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN), running bit-exact in your browser via 97 KB WebAssembly.
     </p>
 
-    <!-- HERO INSTRUMENT: THE 386 DIFFUSION BENCH -->
+    <!-- HERO INSTRUMENT: THE 386 INFERENCE BENCH -->
     <section class="deck" id="bench">
       <div class="deck-bar">
         <div class="row">
           <span class="led" id="status-led"></span>
-          <span class="mono" style="font-size:0.74rem;font-weight:600;letter-spacing:0.04em;">386 DIFFUSION BENCH</span>
+          <span class="mono" style="font-size:0.74rem;font-weight:600;letter-spacing:0.04em;">386 INFERENCE BENCH</span>
           <button class="hw-btn active" id="mode-crt-btn">Monitor</button>
           <button class="hw-btn" id="mode-race-btn">Evolution Race</button>
           <button class="hw-btn" id="mode-ab-btn">A/B Compare</button>
@@ -799,7 +916,7 @@
             <div class="telem-cell"><div class="telem-k">Status</div><div class="telem-v" id="tel-status">—</div></div>
             <div class="telem-cell"><div class="telem-k">Math / FPU</div><div class="telem-v" id="tel-math">INT8 · 0 FLOPS</div></div>
             <div class="telem-cell"><div class="telem-k">386 RAM<span class="tip" tabindex="0" data-tip="Peak 386 runtime RAM (INT8/NF4 weights + static activation pool) out of the 8 MB MS-DOS / CWSDPMI budget.">[?]</span></div><div class="telem-v" id="tel-ram">—</div><div style="height:3px;background:#20232A;margin-top:3px;"><div id="tel-ram-fill" style="height:100%;width:0%;background:var(--green);"></div></div></div>
-            <div class="telem-cell"><div class="telem-k">FID / Sim / P(Pers)<span class="tip" id="deck-metrics-q" tabindex="0" style="cursor:pointer;color:var(--amber);" data-tip="Click to open the full Evaluation Pipeline Diagram & Formulas in Act I. FID (lower is better), Sim % (higher), ViT P(Persian) (higher).">[?]</span></div><div class="telem-v" id="tel-fid">—</div></div>
+            <div class="telem-cell"><div class="telem-k">FID / Sim / Div<span class="tip" id="deck-metrics-q" tabindex="0" style="cursor:pointer;color:var(--amber);" data-tip="Click to open the Evaluation Pipeline & Formulas in Act I. FID (lower is better), Sim % (higher), Pairwise Diversity % (real ~20%, catches mode collapse).">[?]</span></div><div class="telem-v" id="tel-fid">—</div></div>
           </div>
 
           <div class="scrubber-panel">
@@ -846,23 +963,25 @@
       <div class="act-head-row">
         <div>
           <div class="act-kicker">Act I · Hillclimbing Log</div>
-          <h2>Same Seed, Nineteen+ Generations</h2>
+          <h2>27 Generations, 4 Paradigms</h2>
         </div>
         <button class="explain-toggle-btn" id="toggle-metrics-explainer" aria-expanded="false" aria-controls="metrics-explainer">
           <span>How are these metrics computed?</span><span>[?]</span>
         </button>
       </div>
       <p class="act-lead">
-        From 125 KB blurry blobs in <code>v1</code> to GAN-sharpened 64&times;64 portraits in <code>v19</code> and native Rectified Flow in <code>v20+</code> — every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against the 386 INT8 C engine, or click any <code>[?]</code> to inspect the evaluation math.
+        From 125 KB 32&times;32 U-Nets in <code>v1</code> to 128&times;128 Rectified Flow (<code>v20–v23, v25</code>), Latent DiT (<code>v24</code>), Single-Pass R3GAN (<code>v26</code>), and MaskGIT + VQGAN (<code>v27</code>) — every model runs pure integer arithmetic inside 8 MB RAM. Drag the divider to compare PyTorch Float32 against 386 INT8 C, or click <code>[?]</code> to inspect the metrics (including why <code>v26</code> gets 93.4% Sim yet 0.07% Diversity).
       </p>
 
       <div class="paper-box">
         <div class="row" style="justify-content:space-between;margin-bottom:0.85rem;">
           <div class="row" id="act-btns">
-            <button class="p-btn" data-ver="v1">Act 1: Proof (v1–v5)</button>
-            <button class="p-btn" data-ver="v10">Act 2: CFG + Attn (v6–v11)</button>
-            <button class="p-btn active" data-ver="v19">Act 3: 64x64 ESRGAN (v12–v19)</button>
-            <button class="p-btn" id="act4-btn" data-ver="v20" style="display:none;">Act 4: RF / DiT (v20+)</button>
+            <button class="p-btn" data-ver="v1">v1–v5: 32² U-Net</button>
+            <button class="p-btn" data-ver="v10">v6–v11: CFG + Attn</button>
+            <button class="p-btn" data-ver="v19">v12–v19: 64² ESRGAN</button>
+            <button class="p-btn active" data-ver="v23">v20–v25: RF &amp; DiT</button>
+            <button class="p-btn" data-ver="v26">v26: 1-Pass R3GAN</button>
+            <button class="p-btn" data-ver="v27">v27: MaskGIT + VQ</button>
           </div>
           <div class="row">
             <button class="p-btn" id="evo-prev">&lt;</button>
@@ -891,7 +1010,7 @@
               <span class="mono" style="font-size:0.72rem;color:var(--ink-2);">Metric Trajectory (click point to inspect · click <strong>[?]</strong> for math)</span>
               <div class="row" id="chart-btns" style="gap:0.35rem;">
                 <span class="metric-chip">
-                  <button class="p-btn active" data-m="c_int8_fid">386 INT8 FID ↓</button>
+                  <button class="p-btn active" data-m="c_int8_fid">FID ↓</button>
                   <button class="q-btn" data-explain="fid" title="How 386 INT8 FID is computed">[?]</button>
                 </span>
                 <span class="metric-chip">
@@ -899,11 +1018,15 @@
                   <button class="q-btn" data-explain="aligned_fid" title="How Aligned FID is computed">[?]</button>
                 </span>
                 <span class="metric-chip">
-                  <button class="p-btn" data-m="c_int8_sim">Persian Sim % ↑</button>
+                  <button class="p-btn" data-m="c_int8_sim">Sim % ↑</button>
                   <button class="q-btn" data-explain="sim" title="How Persian Cosine Similarity % is computed">[?]</button>
                 </span>
                 <span class="metric-chip">
-                  <button class="p-btn" data-m="c_int8_vit_persian">ViT P(Persian) ↑</button>
+                  <button class="p-btn" data-m="c_int8_diversity">Diversity ↑</button>
+                  <button class="q-btn" data-explain="diversity" title="How Pairwise ResNet18 Diversity % catches mode collapse">[?]</button>
+                </span>
+                <span class="metric-chip">
+                  <button class="p-btn" data-m="c_int8_vit_persian">P(Persian) ↑</button>
                   <button class="q-btn" data-explain="vit_persian" title="How ViT P(Persian) is computed">[?]</button>
                 </span>
                 <span class="metric-chip">
@@ -916,7 +1039,7 @@
           </div>
         </div>
 
-        <!-- Collapsible Detailed Metrics Explainer + Publication-Grade Evaluation Pipeline SVG -->
+        <!-- Collapsible Metrics Explainer + Evaluation Pipeline SVG -->
         <div class="metrics-explainer" id="metrics-explainer"></div>
       </div>
     </section>
@@ -924,79 +1047,200 @@
     <!-- ACT 2: INSIDE 8 MB WITH ZERO FPU -->
     <section class="act" id="inside-8mb">
       <div class="act-kicker">Act II · Hardware Architecture</div>
-      <h2>How Does Diffusion Fit in 8 MB With Zero FPU?</h2>
+      <h2>How Does Generative AI Fit in 8 MB With Zero FPU?</h2>
       <p class="act-lead">
-        No 80387 coprocessor, no <code>float</code>, no <code>malloc</code> inside the sampling loop. Weights and activations share fixed static buffers calibrated to fit under the 8,192 KB MS-DOS ceiling.
+        No 80387 math coprocessor, no <code>float</code>, and no <code>malloc</code> inside the inference loop. Four hands-on labs below show the exact integer compression, fixed-point math, and VGA hardware tricks shared across all four paradigms.
       </p>
 
-      <div class="paper-box" style="margin-bottom:1rem;">
-        <div class="row" style="justify-content:space-between;margin-bottom:0.45rem;">
-          <span class="mono" style="font-size:0.76rem;font-weight:600;" id="ram-map-title">8 MB Physical RAM Map (0x000000 – 0x800000)</span>
+      <!-- LAB 01: 8 MB Memory Race & Static Buffer Map -->
+      <article class="lab-card" style="margin-bottom:1rem;">
+        <div class="lab-head">
+          <div class="lab-title-row">
+            <span class="lab-num">01</span>
+            <div>
+              <h3>8 MB Memory Race: PyTorch FP32 vs. Packed 386</h3>
+              <p class="lab-sub">
+                A 9.3M-parameter model needs <code>37.4 MB</code> in float32 — 4.6&times; the entire MS-DOS machine. NF4-blk36 packing (4.22 bpp) plus overlap strip-tiling fits all four paradigms under the <code>8,192 KB</code> wall.
+              </p>
+            </div>
+          </div>
           <div class="row" id="ram-preset-btns">
             <button class="p-btn" data-ram="v1">v1 (450 KB)</button>
-            <button class="p-btn" data-ram="v10">v10 (3.5 MB)</button>
-            <button class="p-btn active" data-ram="v19">v19 (6.6 MB)</button>
-            <button class="p-btn" id="ram-v20-btn" data-ram="v20" style="display:none;">v20+</button>
+            <button class="p-btn" data-ram="v10">v10 (3.6 MB)</button>
+            <button class="p-btn" data-ram="v19">v19 (6.8 MB)</button>
+            <button class="p-btn active" data-ram="v23">v23 RF</button>
+            <button class="p-btn" data-ram="v24">v24 DiT</button>
+            <button class="p-btn" data-ram="v26">v26 R3GAN</button>
+            <button class="p-btn" data-ram="v27">v27 MaskGIT</button>
           </div>
         </div>
-        <div class="ram-track" id="ram-track"></div>
-        <div class="row mono" style="justify-content:space-between;font-size:0.72rem;color:var(--ink-2);margin-top:0.4rem;">
-          <span><span style="color:#7C8494;">■</span> DOS/VGA · <span style="color:#1D4ED8;">■</span> PERSIAN.EXE · <span style="color:#D94826;">■</span> Static Activation Pool<span class="tip" tabindex="0" data-tip="Fixed scratchpad memory reused layer-by-layer for intermediate feature maps, U-Net skips, upscaling, and VGA palette sorting — avoids malloc/free fragmentation inside 8 MB DOS RAM.">[?]</span> · <span style="color:#16A34A;">■</span> PERSIAN.BIN · <span style="color:#E2E5EA;">□</span> Free</span>
-          <span id="ram-map-summary">—</span>
+
+        <div class="ram-race-box">
+          <div class="ram-wall"><span class="ram-wall-tag">8,192 KB MS-DOS LIMIT</span></div>
+          <div class="ram-race-row">
+            <div class="ram-race-meta">
+              <span><strong>PyTorch FP32</strong> (32-bit weights + buffers)</span>
+              <span id="ram-fp32-stat">—</span>
+            </div>
+            <div class="ram-race-track">
+              <div class="ram-bar-safe" id="ram-fp32-safe" style="width:0%"></div>
+              <div class="ram-bar-oom" id="ram-fp32-oom" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="ram-race-row">
+            <div class="ram-race-meta">
+              <span><strong>Unpacked INT8</strong> (8-bit weights + static pool)</span>
+              <span id="ram-int8-stat">—</span>
+            </div>
+            <div class="ram-race-track">
+              <div class="ram-bar-safe" id="ram-int8-safe" style="width:0%"></div>
+              <div class="ram-bar-oom" id="ram-int8-oom" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="ram-race-row">
+            <div class="ram-race-meta">
+              <span><strong id="ram-map-title">386 Packed Layout</strong> (click or hover segment)</span>
+              <span id="ram-map-summary">—</span>
+            </div>
+            <div class="ram-race-track" id="ram-track"></div>
+          </div>
+          <div class="ram-axis">
+            <span style="left:0%">0 KB</span>
+            <span style="left:23%">4 MB</span>
+            <span style="left:46%;color:var(--red);font-weight:700;">8 MB</span>
+            <span style="left:73%">16 MB</span>
+            <span style="left:100%">40 MB</span>
+          </div>
         </div>
-      </div>
+        <div class="ram-inspect" id="ram-inspect">Hover or click any colored segment in the 386 Packed Layout to inspect what lives at that address range.</div>
+      </article>
 
       <div class="expl-grid">
-        <div class="paper-box">
-          <h3 style="margin:0 0 0.35rem;font-size:0.95rem;">Interactive Fixed-Point Neuron</h3>
-          <p style="margin:0 0 0.65rem;font-size:0.8rem;color:var(--ink-2);">Every 3&times;3 conv multiplies an <code>int8</code> weight by a <code>Q4.11</code> activation into an <code>int32</code> accumulator, rescales via bit-shift, and clamps to ReLU6.</p>
-          <div class="row" style="margin-bottom:0.4rem;">
-            <label class="mono" style="font-size:0.74rem;min-width:110px;">Weight w (INT8):</label>
-            <input type="range" id="n-w" min="-128" max="127" value="42" style="flex:1;accent-color:var(--amber);" />
-            <span class="mono" id="n-w-val" style="min-width:44px;text-align:right;">42</span>
-          </div>
-          <div class="row" style="margin-bottom:0.55rem;">
-            <label class="mono" style="font-size:0.74rem;min-width:110px;">Input x (Q4.11):</label>
-            <input type="range" id="n-x" min="-2048" max="2048" value="1024" style="flex:1;accent-color:var(--amber);" />
-            <span class="mono" id="n-x-val" style="min-width:54px;text-align:right;">1024</span>
-          </div>
-          <div class="mono" id="n-readout" style="background:var(--chassis);color:var(--green-hi);padding:0.5rem 0.65rem;font-size:0.74rem;line-height:1.45;"></div>
-        </div>
-
-        <div class="paper-box">
-          <h3 style="margin:0 0 0.35rem;font-size:0.95rem;">VGA Mode 13h: Fixed Cube vs Adaptive Median-Cut</h3>
-          <p style="margin:0 0 0.65rem;font-size:0.8rem;color:var(--ink-2);">Instead of banding fur into a fixed 216-color 6&times;6&times;6 cube, <code>persian386.c</code> runs an 8-level integer median-cut per cat to program all 256 6-bit VGA DAC registers.</p>
-          <div class="row" style="gap:0.85rem;align-items:center;">
-            <div style="text-align:center;">
-              <canvas id="vga-demo-cube" width="64" height="64" style="width:112px;height:112px;image-rendering:pixelated;border:1px solid var(--ink-3);background:#000;"></canvas>
-              <div class="mono" style="font-size:0.7rem;color:var(--ink-2);">Fixed 6x6x6 Cube</div>
-            </div>
-            <div style="text-align:center;">
-              <canvas id="vga-demo-mc" width="64" height="64" style="width:112px;height:112px;image-rendering:pixelated;border:1px solid var(--ink-3);background:#000;"></canvas>
-              <div class="mono" style="font-size:0.7rem;color:var(--green);">Adaptive 256 + Bayer</div>
+        <!-- LAB 02: NF4 4-Bit Packing & Zero-FPU MAC Tape -->
+        <article class="lab-card">
+          <div class="lab-head">
+            <div class="lab-title-row">
+              <span class="lab-num">02</span>
+              <div>
+                <h3>NF4-blk36 Byte Inspector &amp; Integer MAC</h3>
+                <p class="lab-sub">
+                  Two 4-bit nibbles per byte index <code>V3_NF4_Q12[16]</code> (<code>persian_v3.h</code>). Every 36 weights share 1 scale byte (<code>4.22 bpp</code>). Click any nibble card to step its 4-bit code.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+
+          <div class="nf4-byte-bar">
+            <div class="row" style="gap:0.4rem;">
+              <span class="nf4-hex-pill" id="nf4-hex">0xA4 0x7D</span>
+              <span class="mono" id="nf4-bin" style="font-size:0.7rem;color:var(--ink-2);">1010 0100 · 0111 1101</span>
+            </div>
+            <div class="row" style="gap:0.25rem;" id="nf4-presets">
+              <button class="p-btn" data-nf4="0xA4,0x7D">Mixed</button>
+              <button class="p-btn" data-nf4="0x77,0x77">All Zero</button>
+              <button class="p-btn" data-nf4="0xF0,0xE1">High Contrast</button>
+              <button class="p-btn" id="nf4-rand-btn">Random</button>
+            </div>
+          </div>
+
+          <div class="nf4-grid" id="nf4-grid"></div>
+
+          <div class="row" style="gap:0.45rem;">
+            <label for="nf4-scale" class="mono" style="font-size:0.7rem;color:var(--ink-2);">Block Scale s:</label>
+            <input type="range" id="nf4-scale" min="4" max="64" value="24" style="flex:1;accent-color:var(--amber);" />
+            <span class="mono" id="nf4-scale-val" style="font-size:0.72rem;min-width:62px;text-align:right;">24 / 64</span>
+          </div>
+
+          <div class="mac-tape-box">
+            <div class="mac-tape-head">
+              <span>Step-by-step int32 MAC &rarr; Q4.11 SiLU LUT</span>
+              <span class="zero-fpu-pill">0 FPU OPS</span>
+            </div>
+            <div class="mac-tape" id="nf4-tape"></div>
+            <div id="nf4-foot" style="font-size:0.69rem;color:#CBD5E1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;"></div>
+          </div>
+        </article>
+
+        <!-- LAB 03: Live VGA Mode 13h Median-Cut & 6-Bit DAC Inspector -->
+        <article class="lab-card">
+          <div class="lab-head">
+            <div class="lab-title-row">
+              <span class="lab-num">03</span>
+              <div>
+                <h3>VGA Mode 13h: Median-Cut vs. Fixed 6&times;6&times;6 Cube</h3>
+                <p class="lab-sub">
+                  Mode 13h has 256 6-bit DAC registers (<code>0..63</code> per channel). Drag split depth <code>1..8</code> to watch integer median-cut carve a custom fur palette for the active Bench cat.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:space-between;gap:0.5rem;">
+            <div class="row" style="flex:1;min-width:190px;gap:0.4rem;">
+              <label for="vga-depth" class="mono" style="font-size:0.7rem;color:var(--ink-2);">Splits:</label>
+              <input type="range" id="vga-depth" min="1" max="8" value="8" style="flex:1;accent-color:var(--amber);" />
+              <span class="mono" id="vga-depth-lbl" style="font-size:0.72rem;font-weight:600;min-width:74px;text-align:right;">256 colors</span>
+            </div>
+            <button class="p-btn active" id="vga-bayer-btn">2×2 Bayer: ON</button>
+          </div>
+
+          <div class="vga-stage-row">
+            <div class="vga-plate">
+              <canvas id="vga-demo-cube" width="64" height="64"></canvas>
+              <div class="mono" style="font-size:0.7rem;color:var(--ink-2);">Fixed 6×6×6 Cube (216)</div>
+            </div>
+            <div class="vga-plate">
+              <canvas id="vga-demo-mc" width="64" height="64"></canvas>
+              <div class="mono" id="vga-mc-label" style="font-size:0.7rem;color:var(--green);font-weight:600;">Adaptive 256 + Bayer</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="mono" style="font-size:0.65rem;color:var(--ink-2);margin-bottom:0.2rem;">Active 6-bit VGA DAC Palette Swatch (sorted by bucket)</div>
+            <div class="vga-swatch-strip" id="vga-swatch-strip"></div>
+          </div>
+
+          <div class="vga-rmse-bar" id="vga-rmse-bar">
+            <span>Fixed Cube RMSE: <strong>—</strong></span>
+            <span>Adaptive Median-Cut RMSE: <strong>—</strong></span>
+          </div>
+        </article>
       </div>
 
-      <div class="spec-4">
-        <div class="spec-item"><h3>Folded BatchNorm</h3><p>All BatchNorm scale/shift stats are folded algebraically into conv weights and biases at export time — zero runtime norm ops.</p></div>
-        <div class="spec-item"><h3>Irwin-Hall n=12 PRNG</h3><p>Summing 12 <code>xorshift32</code> uniforms on <code>[-128,127]</code> (+6 bias fix) yields exact unit-variance Gaussian noise with zero floats.</p></div>
-        <div class="spec-item"><h3>256-Entry EXP_LUT</h3><p>4&times;4 and 8&times;8 self-attention compute softmax via integer lookup in <code>round(256*exp(-k/32))</code> and a single rounded division.</p></div>
-        <div class="spec-item"><h3>NF4-blk36 Packing</h3><p>4-bit block-wise codebook packing stores 9M+ parameters inside ~5.5 MB RAM, decoded on the fly in pure integer C.</p></div>
-      </div>
+      <!-- LAB 04: Zero-FPU Math Primitives -->
+      <article class="lab-card" style="margin-top:1rem;">
+        <div class="lab-head">
+          <div class="lab-title-row">
+            <span class="lab-num">04</span>
+            <div>
+              <h3>Zero-FPU Math Primitives (PRNG, Softmax, Folded BN)</h3>
+              <p class="lab-sub">
+                Three integer substitutions that eliminate <code>math.h</code> completely: no <code>log()</code>, no <code>exp()</code>, and no runtime <code>BatchNorm</code> divisions.
+              </p>
+            </div>
+          </div>
+          <div class="row" id="prim-tabs">
+            <button class="p-btn active" data-prim="prng">Irwin-Hall PRNG</button>
+            <button class="p-btn" data-prim="exp">EXP_LUT Softmax</button>
+            <button class="p-btn" data-prim="bn">Folded BatchNorm</button>
+          </div>
+        </div>
+        <div class="prim-body" id="prim-body"></div>
+      </article>
 
       <details class="arch-details" id="arch-details">
-        <summary>Inspect Model Architecture Figures (v1 – v24 · Interactive Vector Schematics)</summary>
+        <summary>Inspect Model Architecture Figures (v1 – v27 · 4 Paradigms · Vector Schematics)</summary>
         <div class="arch-body">
           <div class="row" style="justify-content:space-between;margin-top:0.65rem;gap:0.5rem;">
             <div class="row" id="arch-family-btns">
               <button class="p-btn" data-fam="v1">v1 (118K)</button>
               <button class="p-btn" data-fam="v2">v2–v5 (841K)</button>
-              <button class="p-btn" data-fam="v6">v6–v11 (1.6–2.8M)</button>
-              <button class="p-btn" data-fam="v12">v12–v19 (5.6M ESRGAN)</button>
-              <button class="p-btn active" data-fam="v20">v20–v23 (9.3M NF4 RF)</button>
-              <button class="p-btn" data-fam="v24">v24 (Latent DiT+VAE)</button>
+              <button class="p-btn" data-fam="v6">v6–v11 (2.8M)</button>
+              <button class="p-btn" data-fam="v12">v12–v19 (ESRGAN)</button>
+              <button class="p-btn active" data-fam="v20">v20–v23, v25 (NF4 RF)</button>
+              <button class="p-btn" data-fam="v24">v24 (Latent DiT)</button>
+              <button class="p-btn" data-fam="v26">v26 (1-Pass R3GAN)</button>
+              <button class="p-btn" data-fam="v27">v27 (MaskGIT+VQ)</button>
             </div>
             <span class="mono" id="arch-summary" style="font-size:0.72rem;color:var(--ink-2);"></span>
           </div>
@@ -1049,7 +1293,7 @@
     </footer>
   </div>
 
-  <script src="diagrams.js?v=1"></script>
+  <script src="diagrams.js?v=2"></script>
   <script>
     (function () {
       const BAYER = [0, 2, 3, 1];
@@ -1143,14 +1387,16 @@
         renderFrame({ step: 0, total: modelInfo ? modelInfo.ddim_steps : 50, size: 32, rgb, tag: 'Step 0 Static', shortTag: '0' });
       }
 
-      /* Authentic 8-level median-cut 6-bit VGA Mode 13h DAC + 2x2 Bayer dither */
-      function quantizeMedianCutVga(rgb, sz) {
+      /* Authentic integer median-cut 6-bit VGA Mode 13h DAC + optional 2x2 Bayer dither */
+      function quantizeMedianCutVga(rgb, sz, depth = 8, useBayer = true) {
+        const lvls = Math.max(1, Math.min(8, depth));
+        const nColors = 1 << lvls;
         const plane = sz * sz;
         const pixR = new Uint8Array(plane), pixG = new Uint8Array(plane), pixB = new Uint8Array(plane);
         const pixIdx = new Uint16Array(plane);
         for (let y = 0; y < sz; y++) {
           for (let x = 0; x < sz; x++) {
-            const i = y * sz + x, d = BAYER[(y & 1) * 2 + (x & 1)] * 64;
+            const i = y * sz + x, d = useBayer ? BAYER[(y & 1) * 2 + (x & 1)] * 64 : 127;
             const r = Math.floor((rgb[i * 3] * 63 + d) / 255);
             const g = Math.floor((rgb[i * 3 + 1] * 63 + d) / 255);
             const b = Math.floor((rgb[i * 3 + 2] * 63 + d) / 255);
@@ -1164,7 +1410,7 @@
         bLo[0] = 0; bHi[0] = plane;
         let nBuckets = 1;
         const cnt = new Int32Array(64), pos = new Int32Array(64);
-        for (let lvl = 0; lvl < 8; lvl++) {
+        for (let lvl = 0; lvl < lvls; lvl++) {
           const cur = nBuckets;
           for (let b = 0; b < cur; b++) {
             const lo = bLo[b], hi = bHi[b], mid = (lo + hi) >> 1;
@@ -1193,7 +1439,7 @@
           }
         }
         const palette = new Uint8Array(256 * 3), mapped = new Uint8Array(plane), counts = new Int32Array(256);
-        for (let b = 0; b < 256; b++) {
+        for (let b = 0; b < nColors; b++) {
           const lo = bLo[b], hi = bHi[b], c = hi - lo;
           counts[b] = c;
           let sr = 0, sg = 0, sb = 0;
@@ -1204,7 +1450,7 @@
             palette[b * 3 + 2] = Math.floor(sb / c);
           }
         }
-        return { palette, mapped, counts };
+        return { palette, mapped, counts, nColors };
       }
 
       function renderDacSwatch() {
@@ -1274,35 +1520,80 @@
         c.putImageData(img, 0, 0);
       }
 
+      let lastVgaFrame = null;
+      let vgaDepth = 8;
+      let vgaBayer = true;
+
       function updateVgaDemo(frame) {
-        if (!frame) return;
-        const { rgb, size } = frame;
+        if (frame) lastVgaFrame = frame;
+        const src = lastVgaFrame;
+        if (!src) return;
+        const { rgb, size } = src;
         const cCube = document.getElementById('vga-demo-cube');
         const cMc = document.getElementById('vga-demo-mc');
         cCube.width = size; cCube.height = size;
         cMc.width = size; cMc.height = size;
+        const hw = size * size;
+
         const ctxCube = cCube.getContext('2d'), imgCube = ctxCube.createImageData(size, size);
-        for (let i = 0; i < size * size; i++) {
-          imgCube.data[i * 4] = Math.round(rgb[i * 3] / 51) * 51;
-          imgCube.data[i * 4 + 1] = Math.round(rgb[i * 3 + 1] / 51) * 51;
-          imgCube.data[i * 4 + 2] = Math.round(rgb[i * 3 + 2] / 51) * 51;
-          imgCube.data[i * 4 + 3] = 255;
+        let sqCube = 0;
+        for (let i = 0; i < hw; i++) {
+          const r0 = rgb[i * 3], g0 = rgb[i * 3 + 1], b0 = rgb[i * 3 + 2];
+          const rq = Math.round(r0 / 51) * 51;
+          const gq = Math.round(g0 / 51) * 51;
+          const bq = Math.round(b0 / 51) * 51;
+          sqCube += (r0 - rq) * (r0 - rq) + (g0 - gq) * (g0 - gq) + (b0 - bq) * (b0 - bq);
+          imgCube.data[i * 4] = rq; imgCube.data[i * 4 + 1] = gq; imgCube.data[i * 4 + 2] = bq; imgCube.data[i * 4 + 3] = 255;
         }
         ctxCube.putImageData(imgCube, 0, 0);
-        const q = quantizeMedianCutVga(rgb, size);
+        const rmseCube = Math.sqrt(sqCube / (hw * 3));
+
+        const q = quantizeMedianCutVga(rgb, size, vgaDepth, vgaBayer);
         const ctxMc = cMc.getContext('2d'), imgMc = ctxMc.createImageData(size, size);
-        for (let i = 0; i < size * size; i++) {
+        let sqMc = 0;
+        for (let i = 0; i < hw; i++) {
           const bi = q.mapped[i];
-          imgMc.data[i * 4] = Math.round(q.palette[bi * 3] * 255 / 63);
-          imgMc.data[i * 4 + 1] = Math.round(q.palette[bi * 3 + 1] * 255 / 63);
-          imgMc.data[i * 4 + 2] = Math.round(q.palette[bi * 3 + 2] * 255 / 63);
-          imgMc.data[i * 4 + 3] = 255;
+          const rq = Math.round(q.palette[bi * 3] * 255 / 63);
+          const gq = Math.round(q.palette[bi * 3 + 1] * 255 / 63);
+          const bq = Math.round(q.palette[bi * 3 + 2] * 255 / 63);
+          const r0 = rgb[i * 3], g0 = rgb[i * 3 + 1], b0 = rgb[i * 3 + 2];
+          sqMc += (r0 - rq) * (r0 - rq) + (g0 - gq) * (g0 - gq) + (b0 - bq) * (b0 - bq);
+          imgMc.data[i * 4] = rq; imgMc.data[i * 4 + 1] = gq; imgMc.data[i * 4 + 2] = bq; imgMc.data[i * 4 + 3] = 255;
         }
         ctxMc.putImageData(imgMc, 0, 0);
+        const rmseMc = Math.sqrt(sqMc / (hw * 3));
+
+        const nCols = q.nColors;
+        const depthLbl = document.getElementById('vga-depth-lbl');
+        const mcLbl = document.getElementById('vga-mc-label');
+        if (depthLbl) depthLbl.textContent = `${nCols} color${nCols === 1 ? '' : 's'}`;
+        if (mcLbl) mcLbl.textContent = `Adaptive ${nCols}${vgaBayer ? ' + Bayer' : ' (No Dither)'}`;
+
+        const swatchEl = document.getElementById('vga-swatch-strip');
+        if (swatchEl) {
+          const step = Math.max(1, Math.floor(nCols / 64));
+          let swHtml = '';
+          for (let i = 0; i < nCols; i += step) {
+            const r = Math.round(q.palette[i * 3] * 255 / 63);
+            const g = Math.round(q.palette[i * 3 + 1] * 255 / 63);
+            const b = Math.round(q.palette[i * 3 + 2] * 255 / 63);
+            swHtml += `<span style="flex:1;background:rgb(${r},${g},${b});" title="DAC[${i}] (${q.palette[i*3]},${q.palette[i*3+1]},${q.palette[i*3+2]})/63"></span>`;
+          }
+          swatchEl.innerHTML = swHtml;
+        }
+        const rmseEl = document.getElementById('vga-rmse-bar');
+        if (rmseEl) {
+          const better = rmseMc < rmseCube;
+          rmseEl.innerHTML =
+            `<span>Fixed 6×6×6 RMSE: <strong>${rmseCube.toFixed(1)}</strong> / 255</span>` +
+            `<span style="color:${better ? 'var(--green)' : 'var(--amber)'}">Adaptive ${nCols} RMSE: <strong>${rmseMc.toFixed(1)}</strong> / 255</span>`;
+        }
       }
 
       function solverLabel(info) {
         if (!info) return 'DDIM';
+        if (info.binVer === 6) return 'MaskGIT';
+        if (info.binVer === 5) return '1-Pass R3GAN';
         if (info.binVer === 4) return 'DiT+VAE';
         if (info.binVer === 3) return info.ddim_steps <= 12 ? `${info.ddim_steps}-Step RF` : 'RF-Heun';
         if (info.ddim_steps <= 12) return '8-Step RF';
@@ -1311,6 +1602,8 @@
 
       function mathLabel(info) {
         if (!info) return 'INT8 · 0 FLOPS';
+        if (info.binVer === 6) return 'MaskGIT+VQ · 0 FLOPS';
+        if (info.binVer === 5) return 'R3GAN NF4 · 0 FLOPS';
         if (info.binVer === 4) return 'Latent DiT · 0 FLOPS';
         if (info.binVer === 3) return 'NF4-blk36 RF · 0 FLOPS';
         if (info.flags & 8) return 'INT8 + Q4.11 · 0 FLOPS';
@@ -1487,8 +1780,8 @@
           document.getElementById('tel-ram').textContent = `${(ramKb / 1024).toFixed(2)} / 8.00 MB`;
           document.getElementById('tel-ram-fill').style.width = `${Math.min(100, (ramKb / 8192) * 100).toFixed(1)}%`;
           if (it && it.c_int8_fid != null) {
-            const vp = it.c_int8_vit_persian != null ? ` / ${it.c_int8_vit_persian.toFixed(0)}%` : '';
-            document.getElementById('tel-fid').textContent = `${it.c_int8_fid.toFixed(1)} / ${it.c_int8_sim.toFixed(1)}%${vp}`;
+            const dv = it.c_int8_diversity != null ? ` / ${it.c_int8_diversity.toFixed(1)}%` : '';
+            document.getElementById('tel-fid').textContent = `${it.c_int8_fid.toFixed(1)} / ${it.c_int8_sim.toFixed(1)}%${dv}`;
           } else {
             document.getElementById('tel-fid').textContent = '—';
           }
@@ -1994,20 +2287,22 @@
         }
       }
 
+      const METRIC_KEY_MAP = {
+        c_int8_fid: 'fid',
+        c_int8_aligned_fid: 'aligned_fid',
+        c_int8_sim: 'sim',
+        c_int8_diversity: 'diversity',
+        c_int8_vit_persian: 'vit_persian',
+        c_int8_lap_var: 'lap_var'
+      };
+
       const toggleExplBtn = document.getElementById('toggle-metrics-explainer');
       if (toggleExplBtn) {
         toggleExplBtn.addEventListener('click', () => {
           if (explainerOpen) {
             openMetricExplainer(null, false);
           } else {
-            const keyMap = {
-              c_int8_fid: 'fid',
-              c_int8_aligned_fid: 'aligned_fid',
-              c_int8_sim: 'sim',
-              c_int8_vit_persian: 'vit_persian',
-              c_int8_lap_var: 'lap_var'
-            };
-            openMetricExplainer(keyMap[chartMetric] || 'fid', true);
+            openMetricExplainer(METRIC_KEY_MAP[chartMetric] || 'fid', true);
           }
         });
       }
@@ -2015,7 +2310,7 @@
       const deckQ = document.getElementById('deck-metrics-q');
       if (deckQ) {
         deckQ.addEventListener('click', () => {
-          openMetricExplainer('fid', false);
+          openMetricExplainer('diversity', false);
           document.getElementById('evolution').scrollIntoView({ behavior: 'smooth' });
         });
       }
@@ -2032,6 +2327,9 @@
         const cFid = it.c_int8_fid != null ? it.c_int8_fid.toFixed(1) : '—';
         const cAfid = it.c_int8_aligned_fid != null ? it.c_int8_aligned_fid.toFixed(1) : null;
         const cSim = it.c_int8_sim != null ? it.c_int8_sim.toFixed(1) + '%' : '—';
+        const cDivVal = it.c_int8_diversity != null ? it.c_int8_diversity : null;
+        const cDiv = cDivVal != null ? cDivVal.toFixed(2) + '%' : null;
+        const divCollapse = cDivVal != null && cDivVal < 2.0;
         const cVit = it.c_int8_vit_persian != null ? it.c_int8_vit_persian.toFixed(1) + '%' : null;
         const cLap = it.c_int8_lap_var != null ? it.c_int8_lap_var.toFixed(4) : null;
         const cRat = it.c_int8_2x2_ratio != null ? it.c_int8_2x2_ratio.toFixed(3) : null;
@@ -2040,7 +2338,8 @@
           `<span class="stat-chip"><span class="sk">FID</span><span class="sv">${esc(cFid)}</span><button class="q-btn" data-explain="fid" title="Explain ResNet18 FID">[?]</button></span>`,
           cAfid ? `<span class="stat-chip"><span class="sk">Aligned FID</span><span class="sv">${esc(cAfid)}</span><button class="q-btn" data-explain="aligned_fid" title="Explain Aligned FID">[?]</button></span>` : '',
           `<span class="stat-chip"><span class="sk">Sim</span><span class="sv">${esc(cSim)}</span><button class="q-btn" data-explain="sim" title="Explain Persian Cosine Similarity %">[?]</button></span>`,
-          cVit ? `<span class="stat-chip"><span class="sk">ViT P(Pers)</span><span class="sv">${esc(cVit)}</span><button class="q-btn" data-explain="vit_persian" title="Explain ViT P(Persian) breed score">[?]</button></span>` : '',
+          cDiv ? `<span class="stat-chip${divCollapse ? ' warn-collapse' : ''}"><span class="sk">Div</span><span class="sv">${esc(cDiv)}${divCollapse ? ' (collapse)' : ''}</span><button class="q-btn" data-explain="diversity" title="Explain Pairwise Diversity % (real ~20%)">[?]</button></span>` : '',
+          cVit ? `<span class="stat-chip"><span class="sk">P(Pers)</span><span class="sv">${esc(cVit)}</span><button class="q-btn" data-explain="vit_persian" title="Explain ViT P(Persian) breed score">[?]</button></span>` : '',
           cLap ? `<span class="stat-chip"><span class="sk">Sharp</span><span class="sv">${esc(cLap)}</span><button class="q-btn" data-explain="lap_var" title="Explain 3x3 Laplacian Sharpness">[?]</button></span>` : '',
           cRat ? `<span class="stat-chip"><span class="sk">2×2</span><span class="sv">${esc(cRat)}</span><button class="q-btn" data-explain="ratio_2x2" title="Explain 2x2 Staircase Ratio">[?]</button></span>` : '',
           `<span class="stat-chip"><span class="sk">BIN</span><span class="sv">${esc(it.bin_kb)} KB</span></span>`,
@@ -2054,6 +2353,9 @@
         });
 
         document.getElementById('evo-notes').textContent = `${it.title ? it.title + ': ' : ''}${it.notes || ''}`;
+        const vNum = Number((ver || '').replace(/^v/i, '')) || 1;
+        const eraKey = vNum <= 5 ? 'v1' : (vNum <= 11 ? 'v10' : (vNum <= 19 ? 'v19' : (vNum === 26 ? 'v26' : (vNum >= 27 ? 'v27' : 'v23'))));
+        document.querySelectorAll('#act-btns .p-btn').forEach(x => x.classList.toggle('active', x.dataset.ver === eraKey));
         const loadBtn = document.getElementById('load-in-bench-btn');
         const hasBin = Array.from(modelSelect.options).some(o => o.value === `models/persian_${ver}.bin`);
         loadBtn.disabled = !hasBin;
@@ -2085,13 +2387,19 @@
 
         const xAt = i => pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW;
         const yAt = v => padT + (1 - (v - minL) / (maxL - minL)) * plotH;
-        const fmt = v => chartMetric === 'c_int8_lap_var' ? v.toFixed(4) : (chartMetric.includes('sim') || chartMetric.includes('vit') ? v.toFixed(1) + '%' : v.toFixed(1));
+        const isPct = chartMetric.includes('sim') || chartMetric.includes('vit') || chartMetric.includes('diversity');
+        const fmt = v => chartMetric === 'c_int8_lap_var' ? v.toFixed(4) : (isPct ? v.toFixed(1) + '%' : v.toFixed(1));
 
         let svg = '';
         for (let g = 0; g <= 3; g++) {
           const y = padT + (g / 3) * plotH, val = maxL - (g / 3) * (maxL - minL);
           svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E2E5EA" stroke-dasharray="2,3"/>`;
           svg += `<text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#7C8494" font-size="9" font-family="IBM Plex Mono, monospace">${chartMetric === 'c_int8_lap_var' ? val.toFixed(3) : val.toFixed(0)}</text>`;
+        }
+        if (chartMetric === 'c_int8_diversity' && 20.1 >= minL && 20.1 <= maxL) {
+          const ry = yAt(20.1);
+          svg += `<line x1="${padL}" y1="${ry.toFixed(1)}" x2="${W - padR}" y2="${ry.toFixed(1)}" stroke="#16A34A" stroke-width="1" stroke-dasharray="4,3"/>`;
+          svg += `<text x="${W - padR - 2}" y="${(ry - 4).toFixed(1)}" text-anchor="end" fill="#15803D" font-size="8.2" font-family="IBM Plex Mono, monospace">Real 128² ref (20.1%)</text>`;
         }
         const ptPts = pts.map((p, i) => ({ x: xAt(i), v: p.ptVal })).filter(p => Number.isFinite(p.v));
         if (ptPts.length > 1) {
@@ -2157,15 +2465,8 @@
           chartMetric = b.dataset.m;
           document.querySelectorAll('#chart-btns .p-btn').forEach(x => x.classList.toggle('active', x === b));
           renderChart();
-          if (explainerOpen) {
-            const keyMap = {
-              c_int8_fid: 'fid',
-              c_int8_aligned_fid: 'aligned_fid',
-              c_int8_sim: 'sim',
-              c_int8_vit_persian: 'vit_persian',
-              c_int8_lap_var: 'lap_var'
-            };
-            if (keyMap[chartMetric]) openMetricExplainer(keyMap[chartMetric], false);
+          if (explainerOpen && METRIC_KEY_MAP[chartMetric]) {
+            openMetricExplainer(METRIC_KEY_MAP[chartMetric], false);
           }
         });
       });
@@ -2176,26 +2477,83 @@
         });
       });
 
-      /* ACT 2: RAM MAP & INTERACTIVE NEURON */
+      /* ACT 2 — LAB 01: 8 MB MEMORY RACE & SEGMENT INSPECTOR */
+      const WALL_KB = 8192;
+      const WALL_PCT = 46;
+      const MAX_RACE_KB = 40960; // 40 MB
+      function kbToPct(kb) {
+        if (kb <= WALL_KB) return (kb / WALL_KB) * WALL_PCT;
+        const r = Math.log2(kb / WALL_KB) / Math.log2(MAX_RACE_KB / WALL_KB);
+        return WALL_PCT + Math.min(1, r) * (100 - WALL_PCT);
+      }
+
+      const RAM_FALLBACKS = {
+        v1:  { id: 'v1',  params: 118368,  bin_kb: 124.9,  ram_kb: 450,  note: '32×32 U-Net (INT8)' },
+        v10: { id: 'v10', params: 2828739, bin_kb: 2811.3, ram_kb: 3570, note: '32×32 U-Net + 4×4 Attn (INT8)' },
+        v19: { id: 'v19', params: 5624131, bin_kb: 5659.7, ram_kb: 6760, note: '64×64 U-Net + ESRGAN-64 (INT8)' },
+        v23: { id: 'v23', params: 9367800, bin_kb: 5688.1, ram_kb: 6680, note: '128×128 8-Step RF (NF4-blk36)' },
+        v24: { id: 'v24', params: 5670499, bin_kb: 5732.4, ram_kb: 6250, note: '128×128 Latent DiT + f=4 VAE (INT8)' },
+        v26: { id: 'v26', params: 9544675, bin_kb: 5998.9, ram_kb: 6800, note: '128×128 1-Pass R3GAN (NF4+INT8, strip-tiled)' },
+        v27: { id: 'v27', params: 5193923, bin_kb: 5418.9, ram_kb: 6440, note: '128×128 MaskGIT + f=8 VQGAN (INT8, strip-tiled)' }
+      };
+
       function renderRamMap(ver) {
-        const it = iters.find(x => x.id === ver) || { id: ver, bin_kb: 5659.7, ram_kb: 6760 };
-        const dosKb = 420, exeKb = 273;
-        const poolKb = Math.max(0, (it.ram_kb || 6760) - (it.bin_kb || 5660));
-        const wtKb = it.bin_kb || 5660;
+        const fb = RAM_FALLBACKS[ver] || RAM_FALLBACKS.v23;
+        const it = iters.find(x => x.id === ver) || fb;
+        const params = it.params || fb.params;
+        const dosKb = 420, exeKb = 294;
+        const wtKb = it.bin_kb || fb.bin_kb;
+        const poolKb = Math.max(120, (it.ram_kb || fb.ram_kb) - wtKb);
         const usedKb = dosKb + exeKb + poolKb + wtKb;
-        const freeKb = Math.max(0, 8192 - usedKb);
+        const freeKb = Math.max(0, WALL_KB - usedKb);
+
+        const fp32Kb = Math.round((params * 4) / 1024) + poolKb * 2 + dosKb;
+        const int8Kb = Math.round(params / 1024) + poolKb + dosKb + exeKb;
+
+        const paintBar = (safeEl, oomEl, statEl, kb) => {
+          const pct = kbToPct(kb);
+          if (kb <= WALL_KB) {
+            safeEl.style.width = `${pct.toFixed(2)}%`;
+            oomEl.style.width = '0%';
+            statEl.innerHTML = `<strong>${(kb / 1024).toFixed(2)} MB</strong> <span class="ram-pill ok">FITS</span>`;
+          } else {
+            safeEl.style.width = `${WALL_PCT}%`;
+            oomEl.style.width = `${Math.max(1.5, pct - WALL_PCT).toFixed(2)}%`;
+            const mult = (kb / WALL_KB).toFixed(1).replace(/\.0$/, '');
+            statEl.innerHTML = `<strong style="color:var(--red)">${(kb / 1024).toFixed(1)} MB</strong> <span class="ram-pill oom">OOM (${mult}× RAM)</span>`;
+          }
+        };
+        paintBar(document.getElementById('ram-fp32-safe'), document.getElementById('ram-fp32-oom'), document.getElementById('ram-fp32-stat'), fp32Kb);
+        paintBar(document.getElementById('ram-int8-safe'), document.getElementById('ram-int8-oom'), document.getElementById('ram-int8-stat'), int8Kb);
+
         const segs = [
-          { name: 'DOS + BIOS + VGA', kb: dosKb, color: '#7C8494' },
-          { name: 'PERSIAN.EXE', kb: exeKb, color: '#1D4ED8' },
-          { name: 'Static Activation Pool', kb: poolKb, color: '#D94826' },
-          { name: `PERSIAN.BIN (${it.id})`, kb: wtKb, color: '#16A34A' },
-          { name: 'Free Headroom', kb: freeKb, color: '#FFFFFF' }
+          { name: 'DOS + BIOS + VGA VRAM', kb: dosKb, color: '#64748B', desc: 'Conventional DOS memory, CWSDPMI host (21 KB), and 0xA0000 Mode 13h framebuffer.' },
+          { name: 'PERSIAN.EXE', kb: exeKb, color: '#1D4ED8', desc: 'DJGPP 32-bit pure-integer C binary (-march=i386 -mno-80387) with all 6 engine decoders.' },
+          { name: 'Static Activation Pool', kb: poolKb, color: '#D94826', desc: 'Zero-malloc fixed scratchpad reused across layers. Overlap strip-tiled for 64²/128² so peak pool stays <= 1,024 KB.' },
+          { name: `PERSIAN.BIN (${it.id})`, kb: wtKb, color: '#16A34A', desc: `${(params / 1e6).toFixed(2)}M parameters stored as ${(wtKb * 8192 / Math.max(1, params)).toFixed(2)} bits/param average (${fb.note}).` }
         ];
-        document.getElementById('ram-map-title').textContent = `8 MB Physical RAM Map (0x000000 – 0x800000) · ${it.id}`;
-        document.getElementById('ram-track').innerHTML = segs.map(s =>
-          `<div class="ram-seg" style="width:${((s.kb / 8192) * 100).toFixed(2)}%;background:${s.color};" title="${esc(s.name)}: ${Math.round(s.kb)} KB"></div>`
+
+        const trackEl = document.getElementById('ram-track');
+        document.getElementById('ram-map-title').textContent = `386 Packed Layout (${it.id})`;
+        document.getElementById('ram-map-summary').innerHTML =
+          `<strong>${(usedKb / 1024).toFixed(2)} / 8.00 MB</strong> <span class="ram-pill ok">${Math.round(freeKb)} KB free</span>`;
+
+        trackEl.innerHTML = segs.map((s, idx) =>
+          `<div class="ram-seg" data-seg="${idx}" style="width:${((s.kb / WALL_KB) * WALL_PCT).toFixed(2)}%;background:${s.color};" title="${esc(s.name)}: ${Math.round(s.kb)} KB"></div>`
         ).join('');
-        document.getElementById('ram-map-summary').textContent = `${Math.round(usedKb)} / 8,192 KB (${Math.round(freeKb)} KB free)`;
+
+        const inspEl = document.getElementById('ram-inspect');
+        const showSeg = (idx) => {
+          const s = segs[idx];
+          if (!s) return;
+          inspEl.innerHTML = `<strong>${esc(s.name)}</strong> — ${Math.round(s.kb).toLocaleString()} KB (${((s.kb / WALL_KB) * 100).toFixed(1)}% of 8 MB): ${esc(s.desc)}`;
+        };
+        trackEl.querySelectorAll('.ram-seg').forEach(el => {
+          const idx = Number(el.dataset.seg);
+          el.addEventListener('mouseenter', () => showSeg(idx));
+          el.addEventListener('click', () => showSeg(idx));
+        });
+        showSeg(3);
       }
       document.querySelectorAll('#ram-preset-btns .p-btn').forEach(b => {
         b.addEventListener('click', () => {
@@ -2204,23 +2562,260 @@
         });
       });
 
-      function updateNeuron() {
-        const w = Number(document.getElementById('n-w').value);
-        const x = Number(document.getElementById('n-x').value);
-        document.getElementById('n-w-val').textContent = w;
-        document.getElementById('n-x-val').textContent = x;
-        const scale = 1024; // Q16.16
-        const prod = w * x;
-        const scaled = (prod * scale) >> 16;
-        const clamped = Math.max(0, Math.min(12288, scaled));
-        document.getElementById('n-readout').textContent =
-          `IMUL: ${w} * ${x} = ${prod} (int32)\nSAR 16: (${prod} * 1024) >> 16 = ${scaled}\nReLU6 [0, 12288]: ${clamped} (${(clamped / 2048).toFixed(3)} in Q4.11) · 0 FPU ops`;
-      }
-      document.getElementById('n-w').addEventListener('input', updateNeuron);
-      document.getElementById('n-x').addEventListener('input', updateNeuron);
-      updateNeuron();
+      /* ACT 2 — LAB 02: NF4-blk36 BYTE INSPECTOR & INTEGER MAC TAPE */
+      const V3_NF4_Q12 = [-4096, -2852, -2151, -1617, -1165, -757, -373, 0, 326, 659, 1008, 1384, 1805, 2305, 2961, 4096];
+      let nf4Nibbles = [10, 4, 7, 13]; // 0xA4, 0x7D
+      const nf4Acts = [1480, -920, 1840, 1120]; // Q4.11 activations (1.0 = 2048)
 
-      /* Interactive Model Architecture Figures (v1 - v24) via diagrams.js */
+      function renderNf4Lab() {
+        const b0 = (nf4Nibbles[0] << 4) | nf4Nibbles[1];
+        const b1 = (nf4Nibbles[2] << 4) | nf4Nibbles[3];
+        const scale = Number(document.getElementById('nf4-scale').value);
+        document.getElementById('nf4-scale-val').textContent = `${scale} / 64`;
+        document.getElementById('nf4-hex').textContent =
+          `0x${b0.toString(16).toUpperCase().padStart(2, '0')} 0x${b1.toString(16).toUpperCase().padStart(2, '0')}`;
+        document.getElementById('nf4-bin').textContent =
+          `${nf4Nibbles[0].toString(2).padStart(4, '0')} ${nf4Nibbles[1].toString(2).padStart(4, '0')} · ${nf4Nibbles[2].toString(2).padStart(4, '0')} ${nf4Nibbles[3].toString(2).padStart(4, '0')}`;
+
+        let acc = 0;
+        const steps = [{ lbl: 'Start', val: '0' }];
+        const gridEl = document.getElementById('nf4-grid');
+        gridEl.innerHTML = nf4Nibbles.map((nib, i) => {
+          const q12 = V3_NF4_Q12[nib];
+          const wEff = (q12 * scale) >> 6; // scaled weight in Q0.12
+          const act = nf4Acts[i];
+          const prod = (wEff * act) >> 12; // Q4.11 contribution
+          acc += prod;
+          const cls = q12 === 0 ? 'is-zero' : (q12 < 0 ? 'is-neg' : 'is-pos');
+          const bitLbl = i === 0 ? 'B0 hi' : (i === 1 ? 'B0 lo' : (i === 2 ? 'B1 hi' : 'B1 lo'));
+          steps.push({ lbl: q12 === 0 ? `w[${i}]=0` : `IMUL w[${i}]`, val: (acc >= 0 ? '+' : '') + acc });
+          return `
+            <button type="button" class="nf4-card ${cls}" data-nidx="${i}" title="Click to increment 4-bit NF4 index">
+              <span class="nf4-pos"><span>${bitLbl}</span><span>#${nib}</span></span>
+              <span class="nf4-bits">${nib.toString(2).padStart(4, '0')}</span>
+              <span class="nf4-qval">LUT ${q12 >= 0 ? '+' : ''}${(q12 / 4096).toFixed(2)}</span>
+              <span class="nf4-act">x[${i}]=${(act / 2048).toFixed(2)}</span>
+              <span class="nf4-prod">${prod >= 0 ? '+' : ''}${prod}</span>
+            </button>
+          `;
+        }).join('');
+
+        gridEl.querySelectorAll('[data-nidx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.nidx);
+            nf4Nibbles[idx] = (nf4Nibbles[idx] + 1) & 15;
+            renderNf4Lab();
+          });
+        });
+
+        const xf = acc / 2048;
+        const siluQ11 = Math.round((xf / (1 + Math.exp(-xf))) * 2048);
+        steps.push({ lbl: 'SiLU LUT', val: `${siluQ11} (${(siluQ11 / 2048).toFixed(2)})`, fin: true });
+
+        document.getElementById('nf4-tape').innerHTML = steps.map((st, idx) =>
+          `${idx > 0 ? '<span style="color:#6B7280">&rarr;</span>' : ''}<span class="mac-step${st.fin ? ' is-final' : ''}"><em>${st.lbl}</em><strong>${st.val}</strong></span>`
+        ).join('');
+        document.getElementById('nf4-foot').innerHTML =
+          `<span>4 weights = <strong>2 bytes</strong> (vs 16 B FP32 · 7.6× smaller w/ blk36 scale)</span>` +
+          `<span>acc32 = <strong>${acc}</strong> &rarr; Q4.11 <strong>${(siluQ11 / 2048).toFixed(3)}</strong></span>`;
+      }
+
+      document.getElementById('nf4-scale').addEventListener('input', renderNf4Lab);
+      document.querySelectorAll('#nf4-presets .p-btn[data-nf4]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [b0, b1] = btn.dataset.nf4.split(',').map(x => parseInt(x, 16));
+          nf4Nibbles = [(b0 >> 4) & 15, b0 & 15, (b1 >> 4) & 15, b1 & 15];
+          renderNf4Lab();
+        });
+      });
+      document.getElementById('nf4-rand-btn').addEventListener('click', () => {
+        nf4Nibbles = [0, 1, 2, 3].map(() => Math.floor(Math.random() * 16));
+        renderNf4Lab();
+      });
+      renderNf4Lab();
+
+      /* ACT 2 — LAB 03: VGA MEDIAN-CUT CONTROLS */
+      document.getElementById('vga-depth').addEventListener('input', (e) => {
+        vgaDepth = Number(e.target.value);
+        updateVgaDemo(null);
+      });
+      document.getElementById('vga-bayer-btn').addEventListener('click', (e) => {
+        vgaBayer = !vgaBayer;
+        e.target.classList.toggle('active', vgaBayer);
+        e.target.textContent = vgaBayer ? '2×2 Bayer: ON' : '2×2 Bayer: OFF';
+        updateVgaDemo(null);
+      });
+
+      /* ACT 2 — LAB 04: ZERO-FPU MATH PRIMITIVES */
+      const V3_EXP_LUT = [
+        256,248,240,233,226,219,212,206,199,193,187,182,176,171,165,160,155,150,146,141,137,133,129,125,121,117,114,110,107,103,100,97,
+        94,91,88,86,83,81,78,76,73,71,69,67,65,63,61,59,57,55,54,52,50,49,47,46,44,43,42,41,39,38,37,36,
+        35,34,33,32,31,30,29,28,27,26,25,25,24,23,22,22,21,20,20,19,19,18,17,17,16,16,15,15,14,14,14,13,
+        13,12,12,12,11,11,11,10,10,10,9,9,9,8,8,8,8,7,7,7,7,7,6,6,6,6,6,5,5,5,5,5,
+        5,5,4,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,3,3,3,2,2,2,2,2,2,2,2,2,2,2,
+        2,2,2,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+      ];
+      let activePrim = 'prng';
+      let prngN = 12;
+      let expLogits = [96, 64, 32, 0];
+      let bnGamma = 1.4, bnSigma = 0.5, bnBeta = -0.2;
+
+      function renderPrimLab() {
+        const body = document.getElementById('prim-body');
+        if (!body) return;
+        if (activePrim === 'prng') {
+          const bins = new Int32Array(25);
+          let rng = 2026386 >>> 0;
+          const stepXor = () => { rng ^= (rng << 13) >>> 0; rng ^= rng >>> 17; rng ^= (rng << 5) >>> 0; return rng >>> 0; };
+          const N = 2400;
+          const stdExpected = Math.sqrt(prngN * (256 * 256 - 1) / 12);
+          for (let i = 0; i < N; i++) {
+            let s = prngN >> 1;
+            for (let k = 0; k < prngN; k++) s += (stepXor() & 0xFF) - 128;
+            const z = s / stdExpected;
+            const bi = Math.floor((z + 3.125) / 0.25);
+            if (bi >= 0 && bi < 25) bins[bi]++;
+          }
+          const maxB = Math.max(1, ...bins);
+          let bars = '';
+          let curvePts = [];
+          for (let i = 0; i < 25; i++) {
+            const x = 14 + i * 13;
+            const h = (bins[i] / maxB) * 74;
+            bars += `<rect x="${x}" y="${(86 - h).toFixed(1)}" width="11" height="${h.toFixed(1)}" fill="${prngN === 12 ? '#16A34A' : '#1D4ED8'}" rx="1"/>`;
+            const z = -3.0 + i * 0.25;
+            const gVal = Math.exp(-0.5 * z * z);
+            curvePts.push(`${(x + 5.5).toFixed(1)},${(86 - gVal * 72).toFixed(1)}`);
+          }
+          body.innerHTML = `
+            <div class="prim-grid">
+              <div>
+                <div class="row" style="margin-bottom:0.45rem;">
+                  <label for="prng-n-slider" class="mono" style="font-size:0.72rem;font-weight:600;">Uniforms summed (n):</label>
+                  <input type="range" id="prng-n-slider" min="1" max="12" value="${prngN}" style="flex:1;accent-color:var(--amber);" />
+                  <span class="mono" style="font-size:0.74rem;font-weight:700;min-width:44px;text-align:right;">n = ${prngN}</span>
+                </div>
+                <p style="margin:0 0 0.45rem;font-size:0.78rem;color:var(--ink-2);">
+                  Box-Muller Gaussian noise requires <code>sqrt()</code>, <code>log()</code>, and <code>cos()</code>. Instead, <code>persian386.c</code> sums <code>n=12</code> integer <code>xorshift32</code> bytes on <code>[-128, 127]</code> (+6 bias fix) to get exact mean 0 and &sigma; = 256 (1.0 in Q8.8).
+                </p>
+                <div class="mono" style="background:var(--chassis);color:var(--green-hi);padding:0.4rem 0.55rem;font-size:0.7rem;">
+                  s = ${prngN >> 1}; for (k=0; k&lt;${prngN}; k++) s += (xorshift32() &amp; 255) - 128; // ${prngN === 12 ? 'Gaussian bell · 0 floats' : (prngN === 1 ? 'Flat uniform box' : 'Converging via CLT')}
+                </div>
+              </div>
+              <div>
+                <svg viewBox="0 0 352 104" style="width:100%;height:auto;display:block;background:#F8FAFC;border:1px solid var(--rule);border-radius:2px;">
+                  ${bars}
+                  <polyline points="${curvePts.join(' ')}" fill="none" stroke="#D94826" stroke-width="1.8" stroke-dasharray="3,2"/>
+                  <text x="14" y="100" fill="#64748B" font-size="7.5" font-family="IBM Plex Mono, monospace">-3σ</text>
+                  <text x="176" y="100" text-anchor="middle" fill="#64748B" font-size="7.5" font-family="IBM Plex Mono, monospace">0 (dashed = ideal Gaussian)</text>
+                  <text x="338" y="100" text-anchor="end" fill="#64748B" font-size="7.5" font-family="IBM Plex Mono, monospace">+3σ</text>
+                </svg>
+              </div>
+            </div>
+          `;
+          body.querySelector('#prng-n-slider').addEventListener('input', (e) => {
+            prngN = Number(e.target.value);
+            renderPrimLab();
+          });
+        } else if (activePrim === 'exp') {
+          const maxS = Math.max(...expLogits);
+          const lutW = expLogits.map(s => V3_EXP_LUT[Math.min(255, Math.max(0, maxS - s))]);
+          const sumW = lutW.reduce((a, b) => a + b, 0) || 1;
+          const fpW = expLogits.map(s => Math.exp((s - maxS) / 32));
+          const sumFp = fpW.reduce((a, b) => a + b, 0);
+          let maxErr = 0;
+          const barsHtml = expLogits.map((s, i) => {
+            const pInt = (lutW[i] / sumW) * 100;
+            const pFp = (fpW[i] / sumFp) * 100;
+            maxErr = Math.max(maxErr, Math.abs(pInt - pFp));
+            return `
+              <div style="margin-bottom:0.35rem;">
+                <div class="row mono" style="justify-content:space-between;font-size:0.68rem;">
+                  <span>Token ${i}: s=${s} (Δ=${maxS - s} → LUT=${lutW[i]})</span>
+                  <span>INT <strong>${pInt.toFixed(1)}%</strong> · FP32 ${pFp.toFixed(1)}%</span>
+                </div>
+                <div style="height:8px;background:#E2E8F0;border-radius:1px;overflow:hidden;margin-top:2px;">
+                  <div style="height:100%;width:${pInt.toFixed(1)}%;background:#6D28D9;"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          body.innerHTML = `
+            <div class="prim-grid">
+              <div>
+                ${expLogits.map((s, i) => `
+                  <div class="row" style="margin-bottom:0.28rem;">
+                    <label class="mono" style="font-size:0.7rem;min-width:74px;">Logit s[${i}]:</label>
+                    <input type="range" class="exp-sl" data-ei="${i}" min="0" max="160" value="${s}" style="flex:1;accent-color:var(--amber);" />
+                    <span class="mono" style="font-size:0.7rem;min-width:34px;text-align:right;">${s}</span>
+                  </div>
+                `).join('')}
+                <p style="margin:0.35rem 0 0;font-size:0.76rem;color:var(--ink-2);">
+                  All 4×4, 8×8, DiT, and MaskGIT attention heads replace <code>exp(x)</code> with <code>V3_EXP_LUT[s_max - s_i]</code> and one integer division. Max error vs float32 softmax: <strong>${maxErr.toFixed(2)}%</strong>.
+                </p>
+              </div>
+              <div style="background:#FAF8FF;border:1px solid #DDD6FE;padding:0.55rem 0.65rem;border-radius:2px;">
+                ${barsHtml}
+                <div class="mono" style="font-size:0.66rem;color:#5B21B6;margin-top:0.35rem;">sum = ${sumW} · 1 integer divide per output channel · 0 exp() calls</div>
+              </div>
+            </div>
+          `;
+          body.querySelectorAll('.exp-sl').forEach(sl => {
+            sl.addEventListener('input', () => {
+              expLogits[Number(sl.dataset.ei)] = Number(sl.value);
+              renderPrimLab();
+            });
+          });
+        } else {
+          const wOrig = 0.75, bOrig = 0.10, mu = 0.25;
+          const invStd = bnGamma / Math.sqrt(bnSigma * bnSigma + 1e-5);
+          const wFold = wOrig * invStd;
+          const bFold = (bOrig - mu) * invStd + bnBeta;
+          body.innerHTML = `
+            <div class="prim-grid">
+              <div>
+                <div class="row" style="margin-bottom:0.3rem;">
+                  <label class="mono" style="font-size:0.7rem;min-width:94px;">BN γ (scale):</label>
+                  <input type="range" id="bn-g" min="2" max="25" value="${Math.round(bnGamma * 10)}" style="flex:1;accent-color:var(--amber);" />
+                  <span class="mono" style="font-size:0.7rem;min-width:36px;text-align:right;">${bnGamma.toFixed(1)}</span>
+                </div>
+                <div class="row" style="margin-bottom:0.3rem;">
+                  <label class="mono" style="font-size:0.7rem;min-width:94px;">BN σ (std):</label>
+                  <input type="range" id="bn-s" min="2" max="20" value="${Math.round(bnSigma * 10)}" style="flex:1;accent-color:var(--amber);" />
+                  <span class="mono" style="font-size:0.7rem;min-width:36px;text-align:right;">${bnSigma.toFixed(1)}</span>
+                </div>
+                <div class="row" style="margin-bottom:0.3rem;">
+                  <label class="mono" style="font-size:0.7rem;min-width:94px;">BN β (shift):</label>
+                  <input type="range" id="bn-b" min="-15" max="15" value="${Math.round(bnBeta * 10)}" style="flex:1;accent-color:var(--amber);" />
+                  <span class="mono" style="font-size:0.7rem;min-width:36px;text-align:right;">${bnBeta.toFixed(1)}</span>
+                </div>
+              </div>
+              <div class="mono" style="background:var(--chassis);color:var(--lcd-ink);padding:0.55rem 0.7rem;border-radius:2px;font-size:0.71rem;line-height:1.55;">
+                <div style="color:#9CA3AF;">Offline export fold (Conv W=${wOrig}, b=${bOrig}, μ=${mu}):</div>
+                <div>W_fold = (γ / √(σ²+ε)) · W = <strong style="color:#4ADE80;">${wFold.toFixed(3)}</strong></div>
+                <div>b_fold = (b − μ)·(γ/σ) + β = <strong style="color:#4ADE80;">${bFold.toFixed(3)}</strong></div>
+                <div style="color:#FDBA74;margin-top:0.2rem;">386 runtime BatchNorm ops: <strong>0</strong> (absorbed into INT8 Conv3×3)</div>
+              </div>
+            </div>
+          `;
+          body.querySelector('#bn-g').addEventListener('input', (e) => { bnGamma = Number(e.target.value) / 10; renderPrimLab(); });
+          body.querySelector('#bn-s').addEventListener('input', (e) => { bnSigma = Number(e.target.value) / 10; renderPrimLab(); });
+          body.querySelector('#bn-b').addEventListener('input', (e) => { bnBeta = Number(e.target.value) / 10; renderPrimLab(); });
+        }
+      }
+      document.querySelectorAll('#prim-tabs .p-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          activePrim = b.dataset.prim;
+          document.querySelectorAll('#prim-tabs .p-btn').forEach(x => x.classList.toggle('active', x === b));
+          renderPrimLab();
+        });
+      });
+      renderPrimLab();
+
+      /* Interactive Model Architecture Figures (v1 - v27) via diagrams.js */
       function selectArchFamily(fam) {
         const target = (window.PersianDiagrams && window.PersianDiagrams.ARCH_FIGURES[fam]) ? fam : 'v20';
         document.querySelectorAll('#arch-family-btns .p-btn').forEach(x => {
@@ -2240,6 +2835,18 @@
       });
       selectArchFamily('v20');
 
+      function modelOptionTag(id) {
+        if (id === 'v27') return 'MaskGIT+VQ';
+        if (id === 'v26') return '1-Pass R3GAN';
+        if (id === 'v25') return 'Autoguided RF';
+        if (id === 'v24') return 'Latent DiT';
+        if (id === 'v23') return '8-Step RF';
+        if (id === 'v22') return 'Coat RF';
+        if (id === 'v21' || id === 'v20') return 'NF4 RF';
+        if (id === 'v19') return 'ESRGAN-64';
+        return '';
+      }
+
       /* Data Hydration */
       async function loadMetrics() {
         try {
@@ -2255,7 +2862,8 @@
             modelSelect.innerHTML = runnable.map(it => {
               const sz = it.bin_kb >= 1024 ? `${(it.bin_kb / 1024).toFixed(1)} MB` : `${Math.round(it.bin_kb)} KB`;
               const r = it.resolution ? `${it.resolution}x${it.resolution}` : '32x32';
-              return `<option value="models/persian_${esc(it.id)}.bin">${esc(it.id)} — ${r} (${sz})</option>`;
+              const tag = modelOptionTag(it.id);
+              return `<option value="models/persian_${esc(it.id)}.bin">${esc(it.id)} — ${r}${tag ? ' ' + tag : ''} (${sz})</option>`;
             }).join('');
             if (requestedModelUrl && Array.from(modelSelect.options).some(o => o.value === requestedModelUrl)) {
               modelSelect.value = requestedModelUrl;
@@ -2263,12 +2871,8 @@
               modelSelect.value = 'models/persian_v23.bin';
             }
           }
-          if (iters.some(it => Number((it.id || '').slice(1)) >= 20)) {
-            document.getElementById('act4-btn').style.display = 'inline-block';
-            document.getElementById('ram-v20-btn').style.display = 'inline-block';
-          }
           renderEvolution();
-          renderRamMap(iters[evoIdx]?.id || 'v19');
+          renderRamMap('v23');
           if (window.PersianDiagrams && iters[evoIdx]) {
             selectArchFamily(window.PersianDiagrams.famForVersion(iters[evoIdx].id));
           }
@@ -2333,6 +2937,7 @@
         img.src = 'out/c_int8_samples.png';
       }
 
+      renderRamMap('v23');
       loadTray();
       initVgaDemoFallback();
       loadMetrics().then(() => {

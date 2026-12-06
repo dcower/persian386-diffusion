@@ -1,8 +1,8 @@
 /*
  * PERSIAN386 — Technical Architecture & Evaluation Diagrams
  * Standalone module providing:
- *   1. Interactive Evaluation Pipeline SVG + Detailed Metrics Explainer (Act 1)
- *   2. 6 Interactive Model Architecture Figures (Act 2: v1..v24)
+ *   1. Interactive Evaluation Pipeline SVG + Metrics Explainer (Act 1)
+ *   2. 8 Interactive Model Architecture Figures (Act 2: v1..v27 across 4 paradigms)
  */
 (function (global) {
   'use strict';
@@ -37,20 +37,20 @@
       key: 'fid',
       chartKey: 'c_int8_fid',
       branch: 'A',
-      name: '386 INT8 FID (Legacy N=16 vs Oxford Persians)',
+      name: '386 INT8 FID (N=16 / N=64 vs Oxford Persians)',
       shortName: 'FID ↓',
       direction: 'Lower is better',
       badgeColor: '#1D4ED8',
       badgeBg: '#EFF6FF',
       formula: 'FID = ‖μ_g − μ_r‖₂² + Tr(Σ_g + Σ_r − 2·(Σ_g Σ_r)^½)   [512-d ResNet18 pool]',
-      plain: 'Measures how closely the distribution of generated cats matches real Oxford-IIIT Persian cat photos in frozen ImageNet ResNet18 feature space (512 dimensions, bicubic-resized to 224×224). Both the mean feature shift (‖μ_g − μ_r‖²) and the covariance shape mismatch (trace term) are penalized.',
-      caveat: 'Why N=16 has a ~174 floor: With only 16 samples (4×4 grid) in 512 dimensions, the sample covariance matrix Σ_g has rank ≤ 15, creating an unavoidable finite-sample bias floor (~174 even when comparing 16 real photos against the rest of the real set!). We preserve N=16 FID for v1–v20 historical continuity, and added N=64 (8×8 grid) + Aligned FID for v20+.',
+      plain: 'Measures the distance between generated cats and real Oxford-IIIT Persian photos in frozen ImageNet ResNet18 feature space (512 dimensions, bicubic-resized to 224×224). Penalizes both mean feature shift (‖μ_g − μ_r‖²) and covariance mismatch (trace term).',
+      caveat: 'Why N=16 has a ~174 floor: 16 samples in 512 dimensions produce a rank-≤15 covariance matrix, creating a finite-sample floor (~174 even for real-vs-real). Because FID includes covariance Σ_g, it also catches mode collapse: v26 scores 92.6% Sim yet 302.4 FID64 because its samples collapse onto one prototype (Σ_g ≈ 0).',
       benchmarks: [
         { label: 'v1 (32×32 blob)', val: '535.1', pct: 100, note: '118K INT8' },
-        { label: 'v10 (4×4 Attn)', val: '259.5', pct: 48, note: '32×32 Q8.8' },
+        { label: 'v26 (R3GAN collapse)', val: '304.7 / 302.4', pct: 57, note: 'Div 0.05%' },
         { label: 'v19 (ESRGAN-64)', val: '229.8', pct: 43, note: '64×64 Q4.11' },
-        { label: 'v20 (N=16 / N=64)', val: '248.1 / 181.6', pct: 34, note: 'Native 64×64 RF' },
-        { label: 'Real-vs-Real Floor (N=16)', val: '~174', pct: 32, ref: true, note: 'Rank-15 floor' }
+        { label: 'v27 (MaskGIT+VQ)', val: '245.5 / 226.4', pct: 42, note: 'N=16 / N=64' },
+        { label: 'v23 (8-Step RF)', val: '214.7 / 154.2', pct: 29, ref: true, note: 'Best N=64' }
       ],
       extractVal: (it) => {
         if (!it) return '—';
@@ -64,20 +64,20 @@
       key: 'aligned_fid',
       chartKey: 'c_int8_aligned_fid',
       branch: 'A',
-      name: 'Aligned FID (vs 1,202 Canonically Eye-Nose Aligned Persians)',
+      name: 'Aligned FID (vs 1,202 Eye-Nose Aligned Persians)',
       shortName: 'Aligned FID ↓',
       direction: 'Lower is better',
       badgeColor: '#1D4ED8',
       badgeBg: '#EFF6FF',
-      formula: 'Aligned FID = Fréchet(ResNet18(gen), ResNet18(data_v2/persian_aligned_64.npy))',
-      plain: 'Same ResNet18 Fréchet Distance formula, but evaluated against our purified, canonically eye-and-nose aligned real Persian reference set (data_v2/, 1,202 ViT-verified faces at 64×64 / 128×128). Removes framing/crop noise from legacy Oxford crops so facial geometry and fur realism dominate the score.',
-      caveat: 'Only defined for 64×64+ models (v12–v24). Pairing Aligned FID with N=64 (8×8 grids) cuts finite-sample variance dramatically: v20 reaches 145.53 (386 C-INT8) / 151.22 (PyTorch FP32).',
+      formula: 'Aligned FID = Fréchet(ResNet18(gen), ResNet18(data_v2/persian_aligned_{64,128}.npy))',
+      plain: 'Same ResNet18 Fréchet Distance formula, evaluated against 1,202 eye-and-nose aligned real Persian faces in data_v2/. Removes framing variance from legacy Oxford crops so facial geometry, fur texture, and spread drive the score.',
+      caveat: 'Defined for 64×64+ models (v12–v27). Pairing Aligned FID with N=64 cuts small-sample covariance bias: v22 hits 141.3 and 8-step v23 hits 143.4, whereas mode-collapsed v26 stays stuck at 273.6 even with 93.4% Sim.',
       benchmarks: [
         { label: 'v13 (64×64 SR)', val: '402.7', pct: 95, note: 'N=16' },
-        { label: 'v17 (8×8 Attn)', val: '294.1', pct: 70, note: 'N=16' },
-        { label: 'v19 (ESRGAN-64)', val: '249.8', pct: 59, note: 'N=16' },
-        { label: 'v20 (N=16)', val: '223.6', pct: 53, note: 'Native 64×64' },
-        { label: 'v20 (N=64, 8×8)', val: '145.5', pct: 34, ref: true, note: 'Low-variance N=64' }
+        { label: 'v26 (R3GAN N=64)', val: '273.6', pct: 65, note: 'Collapsed Σ_g' },
+        { label: 'v27 (MaskGIT N=64)', val: '194.8', pct: 46, note: 'f=8 VQGAN' },
+        { label: 'v23 (8-Step RF N=64)', val: '143.4', pct: 34, note: '8 NFEs, 128²' },
+        { label: 'v22 (Coat RF N=64)', val: '141.3', pct: 33, ref: true, note: 'Lowest overall' }
       ],
       extractVal: (it) => {
         if (!it || it.c_int8_aligned_fid == null) return 'N/A (32×32 era, starts at v12)';
@@ -89,20 +89,20 @@
       key: 'sim',
       chartKey: 'c_int8_sim',
       branch: 'A',
-      name: 'Persian Cosine Similarity % (Unit-Sphere Alignment)',
+      name: 'Persian Cosine Similarity % (Centroid Alignment)',
       shortName: 'Sim % ↑',
-      direction: 'Higher is better',
+      direction: 'Higher is better (read with Diversity)',
       badgeColor: '#1D4ED8',
       badgeBg: '#EFF6FF',
       formula: 'Sim % = (100 / N) · Σᵢ ⟨ eᵢ / ‖eᵢ‖₂ ,  μ̂_real ⟩    where μ̂_real = norm(mean(ê_r))',
-      plain: 'Projects every generated cat into the 512-d ResNet18 unit hypersphere and measures its average cosine similarity to the normalized centroid μ̂_real of real Persian cat photos. Unlike FID, Sim % has zero small-N covariance rank bias and works reliably even on a single 4×4 grid.',
-      caveat: 'Measures average "Persian-ness" of the samples, but ignores mode collapse (16 identical copies of one great cat would still score high). Always read Sim % alongside FID (diversity) and ViT P(Persian) (breed identity).',
+      plain: 'Projects each generated image onto the 512-d ResNet18 unit sphere and averages its cosine similarity to the normalized centroid μ̂_real of real Persian photos. Has no small-N covariance bias.',
+      caveat: 'Sim % is blind to mode collapse. v26 (Single-Pass R3GAN) scores the highest Sim on the board (92.6% legacy / 93.4% aligned) because it outputs almost the exact same sharp Persian face on every seed (Diversity = 0.05%). Always read Sim % alongside Diversity % and FID.',
       benchmarks: [
         { label: 'v1 (32×32 blob)', val: '62.6%', pct: 63, note: 'Blurry' },
-        { label: 'v5 (Aligned 32×32)', val: '72.3%', pct: 72, note: 'First faces' },
         { label: 'v10 (4×4 Attn)', val: '83.9%', pct: 84, note: '32×32 peak' },
-        { label: 'v19 (ESRGAN-64)', val: '84.5%', pct: 85, note: '64×64' },
-        { label: 'v20 (Aligned Sim)', val: '86.5%', pct: 87, ref: true, note: 'N=64 C-INT8' }
+        { label: 'v23 (8-Step RF)', val: '90.2%', pct: 90, ref: true, note: 'N=64 · Div 13.9%' },
+        { label: 'v27 (MaskGIT+VQ)', val: '92.3%', pct: 92, note: 'Aligned · Div 5.1%' },
+        { label: 'v26 (R3GAN collapse)', val: '93.4%', pct: 93, note: 'Aligned · Div 0.07%' }
       ],
       extractVal: (it) => {
         if (!it) return '—';
@@ -110,6 +110,33 @@
         const p = it.persian_sim != null ? it.persian_sim.toFixed(1) + '%' : '—';
         const a = it.c_int8_aligned_sim != null ? ` · Aligned: ${it.c_int8_aligned_sim.toFixed(1)}%` : '';
         return `386 INT8: ${c} · PyTorch FP32: ${p}${a}`;
+      }
+    },
+    diversity: {
+      key: 'diversity',
+      chartKey: 'c_int8_diversity',
+      branch: 'A',
+      name: 'Sample Diversity % (Pairwise ResNet18 Cosine Distance)',
+      shortName: 'Diversity ↑',
+      direction: 'Higher = wider spread (real 128² ref: 20.1%)',
+      badgeColor: '#0369A1',
+      badgeBg: '#F0F9FF',
+      formula: 'Diversity % = 100 · (1 − mean_{i≠j} ⟨ ê_i, ê_j ⟩)   [512-d ResNet18 unit vectors]',
+      plain: 'Measures mean pairwise cosine distance across all generated cats in a grid (N=16 or N=64). Real aligned Persian photos sit at 20.1% (128×128) and 23.5% (64×64). Values near 0% mean every seed renders nearly identical pixels.',
+      caveat: 'Explains the v26 paradox directly: v26 (R3GAN) reaches 93.4% Sim yet 273.6 Aligned FID64 because Diversity collapses to 0.05% (N=16) / 0.07% (N=64). Rectified Flow (v20: 20.3%, v22: 16.4%, v23: 13.9%) preserves real variation across seeds; MaskGIT (v27: 5.1–6.0%) stays 70× more diverse than v26 though narrower than diffusion due to top-k sampling.',
+      benchmarks: [
+        { label: 'v26 (R3GAN collapse)', val: '0.05% / 0.07%', pct: 2, note: 'Single-mode' },
+        { label: 'v27 (MaskGIT+VQ)', val: '6.0% / 5.1%', pct: 25, note: 'Narrow top-k' },
+        { label: 'v23 (8-Step RF)', val: '13.1% / 13.9%', pct: 56, note: 'Distilled RF' },
+        { label: 'v20 (Native 64² RF)', val: '21.6% / 20.3%', pct: 86, note: 'Full spread' },
+        { label: 'Real Aligned 128² / 64²', val: '20.1% / 23.5%', pct: 94, ref: true, note: 'Ground truth' }
+      ],
+      extractVal: (it) => {
+        if (!it || it.c_int8_diversity == null) return '—';
+        const c16 = it.c_int8_diversity.toFixed(2) + '%';
+        const p16 = it.pt_diversity != null ? it.pt_diversity.toFixed(2) + '%' : '—';
+        const extra = it.c_int8_diversity64 != null ? ` · N=64: ${it.c_int8_diversity64.toFixed(2)}% (FP32 ${it.pt_diversity64?.toFixed(2) ?? '—'}%)` : '';
+        return `386 INT8: ${c16} · PyTorch FP32: ${p16}${extra}`;
       }
     },
     vit_persian: {
@@ -122,14 +149,14 @@
       badgeColor: '#6D28D9',
       badgeBg: '#F5F3FF',
       formula: 'P(Persian) = (100 / N) · Σᵢ softmax(ViT-B/16(xᵢ))[idx="Persian"]   [48 breeds]',
-      plain: 'Runs each generated cat through a completely independent frozen Vision Transformer (dima806/cat_breed_image_detection, ViT-B/16 fine-tuned on 48 cat breeds) and averages the softmax probability assigned specifically to the "Persian" breed class (class index 31).',
-      caveat: 'This caught a huge blind spot! v19 looked sharp and had great FID, yet only scored 53.8% P(Persian) because AFHQv2 mixed generic domestic shorthairs into training. Curating 1,202 ViT-purified Persians in data_v2/ propelled v20 to 89.6% (N=64) — matching real Persian photos (87.6% ceiling)!',
+      plain: 'Scores each generated cat with an independent frozen Vision Transformer (dima806/cat_breed_image_detection, ViT-B/16 trained on 48 cat breeds) and averages the softmax probability on class 31 ("Persian").',
+      caveat: 'Caught a dataset blind spot: v19 had strong FID (229.8) yet scored only 53.8% P(Persian) because AFHQv2 mixed domestic shorthairs into training. Filtering to 1,202 ViT-verified Persians in data_v2/ lifted v20–v21 to 89.6–90.1%, matching real Persian photos (87.6%).',
       benchmarks: [
         { label: 'v1 (32×32 blob)', val: '3.1%', pct: 4, note: 'Not a cat' },
-        { label: 'v17 (AFHQ mix)', val: '46.3%', pct: 50, note: 'Generic cats' },
-        { label: 'v19 (ESRGAN-64)', val: '53.8%', pct: 58, note: 'Sharp, mixed breed' },
-        { label: 'Real Persian Photos', val: '87.6%', pct: 95, ref: true, note: 'Ground-truth ceiling' },
-        { label: 'v20 (N=64 / N=16)', val: '89.6% / 91.2%', pct: 97, note: '386 NF4 RF' }
+        { label: 'v19 (ESRGAN-64)', val: '53.8%', pct: 58, note: 'Mixed breeds' },
+        { label: 'v23 (8-Step RF N=64)', val: '83.7%', pct: 90, note: '5 coat classes' },
+        { label: 'Real Persian Photos', val: '87.6%', pct: 95, ref: true, note: 'Real reference' },
+        { label: 'v20 / v21 (N=64)', val: '89.6% / 90.1%', pct: 97, note: '386 NF4 RF' }
       ],
       extractVal: (it) => {
         if (!it || it.c_int8_vit_persian == null) return '—';
@@ -143,18 +170,18 @@
       branch: 'C',
       name: 'Sharpness (lap_var) — 3×3 Discrete Laplacian Variance',
       shortName: 'Sharpness ↑',
-      direction: 'Higher = crisper fur/whiskers (real ~0.0285)',
+      direction: 'Higher = crisper fur/whiskers (compare at same resolution)',
       badgeColor: '#047857',
       badgeBg: '#ECFDF5',
       formula: 'lap_var = Var( K_lap * Y ),   K_lap = [[0,1,0],[1,-4,1],[0,1,0]],   Y = luma ∈ [0,1]',
-      plain: 'Converts each tile to grayscale luminance [0,1], convolves with the standard 3×3 second-derivative Laplacian stencil, and takes the variance across all interior pixels. Directly quantifies genuine high-frequency edge energy — whiskers, eye catchlights, and individual Persian fur strands.',
-      caveat: 'Only compare lap_var at the same resolution (32×32 naturally has higher pixel-to-pixel jump variance than 64×64). At 64×64, L1-trained SR (v13/v17) collapsed to ~0.0050 (muddy blur), whereas PatchGAN ESRGAN (v19: 0.0132) and native 64×64 RF (v20: 0.0141–0.0171) restored real fur texture toward the 0.0285 real-photo target.',
+      plain: 'Converts each tile to grayscale luminance [0,1], applies the 3×3 discrete Laplacian stencil, and takes the variance over interior pixels. Measures high-frequency edge energy in fur strands, whiskers, and eye catchlights.',
+      caveat: 'Only compare lap_var at matching resolutions (32×32 has larger pixel-to-pixel jumps than 128×128). At 64×64, L1 SR (v17: 0.0052) blurred fur while ESRGAN (v19: 0.0132) and native RF (v20: 0.0141) recovered texture. At 128×128, v26 hits 0.0154 and v27 hits 0.0080.',
       benchmarks: [
-        { label: 'v13 / v17 (L1 blurry SR)', val: '0.0050 / 0.0052', pct: 18, note: '64×64 muddy' },
-        { label: 'v18 (Cascaded diff)', val: '0.0093', pct: 33, note: '64×64 noisy' },
-        { label: 'v19 (ESRGAN-64)', val: '0.0132', pct: 46, note: 'PatchGAN fur' },
-        { label: 'v20 (Native 64×64 RF)', val: '0.0141–0.0171', pct: 58, note: 'No SR needed' },
-        { label: 'Real 64×64 Persians', val: '0.0285', pct: 100, ref: true, note: 'Real fur reference' }
+        { label: 'v17 (64² L1 SR)', val: '0.0052', pct: 18, note: '64×64 soft' },
+        { label: 'v27 (128² MaskGIT)', val: '0.0080', pct: 28, note: 'f=8 VQGAN' },
+        { label: 'v20 (64² Native RF)', val: '0.0141', pct: 49, note: 'No SR needed' },
+        { label: 'v26 (128² R3GAN)', val: '0.0154', pct: 54, note: 'Sharpest 128²' },
+        { label: 'Real 64×64 Persians', val: '0.0285', pct: 100, ref: true, note: 'Real fur ref' }
       ],
       extractVal: (it) => {
         if (!it || it.c_int8_lap_var == null) return '—';
@@ -167,18 +194,18 @@
       branch: 'C',
       name: '2×2 Staircase Ratio & Contrast Std (Artifact Forensics)',
       shortName: '2×2 Ratio → 1.00',
-      direction: '1.000 = isotropic natural pixels (>1.15 = blocky 2×2 upscaling)',
+      direction: '1.000 = isotropic pixels (>1.15 = 2×2 upscaling grid)',
       badgeColor: '#047857',
       badgeBg: '#ECFDF5',
       formula: 'ratio_2x2 = mean(|Δ_across_2x2|) / mean(|Δ_within_2x2|),   contrast_std = σ(RGB)',
-      plain: 'Compares average pixel differences across even/odd 2×2 block boundaries against differences inside each 2×2 cell. A naive nearest-neighbor 2× upscaler produces flat 2×2 blocks (within ≈ 0) with sharp steps on every even pixel (ratio >> 1.15). Also paired with global pixel contrast_std (real photos ≈ 0.246) to catch washed-out grey collapse.',
-      caveat: 'In v12–v17, SRNet64 started from nearest-neighbor 2× upsampling and left a telltale 1.20–1.33 staircase signature. Switching to PixelShuffle 2× + Bilinear skip in v19 (0.998) and native 64×64 Space-to-Depth in v20 (1.012) completely eliminated 2×2 blockiness!',
+      plain: 'Divides average pixel jumps across even/odd 2×2 boundaries by jumps inside each 2×2 cell. Nearest-neighbor upsampling leaves flat 2×2 blocks (ratio > 1.15). Paired with global contrast_std (real photos ≈ 0.246) to detect low-contrast collapse.',
+      caveat: 'v12–v17 used nearest-neighbor 2× upsampling (ratio 1.20–1.33). PixelShuffle + Bilinear skip in v19 (0.998), native 64×64 in v20 (1.012), R3GAN in v26 (1.028), and f=8 VQGAN in v27 (0.979) remove 2×2 blocking.',
       benchmarks: [
-        { label: 'v14 (Nearest-2× SR)', val: '1.331', pct: 98, note: 'Severe 2×2 blocks' },
-        { label: 'v17 (QAT SRNet64)', val: '1.202', pct: 74, note: 'Visible 2×2 grid' },
-        { label: 'v18 (Cascaded diff)', val: '1.060', pct: 32, note: 'Mild' },
-        { label: 'v20 (Native 64×64 RF)', val: '1.012', pct: 12, note: 'Clean native' },
-        { label: 'v19 / Real Ideal', val: '0.998 / 1.000', pct: 6, ref: true, note: 'Isotropic 1.000' }
+        { label: 'v14 (Nearest-2× SR)', val: '1.331', pct: 98, note: 'Strong 2×2 grid' },
+        { label: 'v23 (LateESR128)', val: '1.242', pct: 78, note: '64→128 residual' },
+        { label: 'v25 (64ch×8 Refiner)', val: '1.126', pct: 46, note: 'Streamed 128²' },
+        { label: 'v26 / v27 (Native 128²)', val: '1.028 / 0.979', pct: 12, note: 'Isotropic 128²' },
+        { label: 'v19 / Real Ideal', val: '0.998 / 1.000', pct: 6, ref: true, note: 'Ideal 1.000' }
       ],
       extractVal: (it) => {
         if (!it || it.c_int8_2x2_ratio == null) return '—';
@@ -189,7 +216,7 @@
 
   function renderEvalPipelineSvg(activeMetricKey) {
     const spec = METRIC_SPECS[activeMetricKey] || METRIC_SPECS.fid;
-    const activeBranch = spec.branch; // 'A', 'B', or 'C'
+    const activeBranch = spec.branch;
 
     const opA = activeBranch === 'A' ? 1 : 0.44;
     const opB = activeBranch === 'B' ? 1 : 0.44;
@@ -215,247 +242,230 @@
       </marker>
     </defs>`;
 
-    // Paper background + subtle figure border
-    s += `<rect x="0" y="0" width="960" height="390" fill="#FFFFFF"/>`;
-    // Subtle branch lane backgrounds
-    s += `<rect x="178" y="14" width="768" height="146" rx="4" fill="#F8FAFF" stroke="${activeBranch === 'A' ? '#93C5FD' : '#E2E8F0'}" stroke-width="${activeBranch === 'A' ? 1.4 : 0.9}" opacity="${opA}"/>`;
-    s += `<rect x="178" y="170" width="768" height="92" rx="4" fill="#FAF8FF" stroke="${activeBranch === 'B' ? '#C4B5FD' : '#E2E8F0'}" stroke-width="${activeBranch === 'B' ? 1.4 : 0.9}" opacity="${opB}"/>`;
-    s += `<rect x="178" y="272" width="768" height="106" rx="4" fill="#F5FDF9" stroke="${activeBranch === 'C' ? '#6EE7B7' : '#E2E8F0'}" stroke-width="${activeBranch === 'C' ? 1.4 : 0.9}" opacity="${opC}"/>`;
+    s += `<rect x="0" y="0" width="960" height="424" fill="#FFFFFF"/>`;
+    // Branch lane backgrounds
+    s += `<rect x="178" y="12" width="768" height="184" rx="4" fill="#F8FAFF" stroke="${activeBranch === 'A' ? '#93C5FD' : '#E2E8F0'}" stroke-width="${activeBranch === 'A' ? 1.4 : 0.9}" opacity="${opA}"/>`;
+    s += `<rect x="178" y="206" width="768" height="92" rx="4" fill="#FAF8FF" stroke="${activeBranch === 'B' ? '#C4B5FD' : '#E2E8F0'}" stroke-width="${activeBranch === 'B' ? 1.4 : 0.9}" opacity="${opB}"/>`;
+    s += `<rect x="178" y="308" width="768" height="104" rx="4" fill="#F5FDF9" stroke="${activeBranch === 'C' ? '#6EE7B7' : '#E2E8F0'}" stroke-width="${activeBranch === 'C' ? 1.4 : 0.9}" opacity="${opC}"/>`;
 
-    // Branch lane tags
-    s += `<text x="188" y="29" fill="#1D4ED8" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace" opacity="${opA}">BRANCH A · RESNET18 FEATURE GEOMETRY (512-d)</text>`;
-    s += `<text x="188" y="185" fill="#6D28D9" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace" opacity="${opB}">BRANCH B · INDEPENDENT BREED CLASSIFIER (48 CAT BREEDS)</text>`;
-    s += `<text x="188" y="287" fill="#047857" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace" opacity="${opC}">BRANCH C · PIXEL-SPACE HIGH-FREQUENCY &amp; ARTIFACT FORENSICS</text>`;
+    s += `<text x="188" y="27" fill="#1D4ED8" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace" opacity="${opA}">BRANCH A · RESNET18 FEATURE GEOMETRY (512-d)</text>`;
+    s += `<text x="188" y="221" fill="#6D28D9" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace" opacity="${opB}">BRANCH B · INDEPENDENT BREED CLASSIFIER (48 CAT BREEDS)</text>`;
+    s += `<text x="188" y="323" fill="#047857" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace" opacity="${opC}">BRANCH C · PIXEL-SPACE HIGH-FREQUENCY &amp; ARTIFACT FORENSICS</text>`;
 
-    // ---- LEFT INPUT COLUMN: Stacked Generated Grid + Real Reference Cylinder ----
-    // 1. Stacked 4x4 / 8x8 Generated Grid (isometric stack of contact sheets)
+    // Left Column: Generated Grid + Real Reference Cylinder
     s += `<g class="eval-node" data-explain="fid">`;
-    // Back sheets of stack
-    s += `<rect x="34" y="66" width="82" height="82" rx="2" fill="#E2E8F0" stroke="#64748B" stroke-width="1"/>`;
-    s += `<rect x="28" y="72" width="82" height="82" rx="2" fill="#F1F5F9" stroke="#475569" stroke-width="1"/>`;
-    s += `<rect x="22" y="78" width="82" height="82" rx="2" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.3"/>`;
-    // Mini 4x4 colored cat-portrait tiles inside front contact sheet
+    s += `<rect x="34" y="76" width="82" height="82" rx="2" fill="#E2E8F0" stroke="#64748B" stroke-width="1"/>`;
+    s += `<rect x="28" y="82" width="82" height="82" rx="2" fill="#F1F5F9" stroke="#475569" stroke-width="1"/>`;
+    s += `<rect x="22" y="88" width="82" height="82" rx="2" fill="#FFFFFF" stroke="#1E293B" stroke-width="1.3"/>`;
     const tileCols = ['#E8C59E','#D4A373','#F4ECE1','#C69B7B','#B8A99A','#E6CCB2','#DDA15E','#EDE0D4','#D6CCC2','#C8B6A6','#F3D5B5','#A4907C','#E3D5CA','#D5BDAF','#FAEDCD','#B08968'];
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) {
-        const tx = 26 + c * 18.5, ty = 82 + r * 18.5;
+        const tx = 26 + c * 18.5, ty = 92 + r * 18.5;
         s += `<rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="16" height="16" rx="1" fill="${tileCols[r * 4 + c]}" stroke="#94A3B8" stroke-width="0.5"/>`;
-        // tiny cat-ear silhouette hint
         s += `<circle cx="${(tx + 8).toFixed(1)}" cy="${(ty + 9).toFixed(1)}" r="4.2" fill="#FFFFFF" opacity="0.48"/>`;
       }
     }
-    s += `<text x="64" y="175" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700" font-family="IBM Plex Sans, sans-serif">Generated Grid</text>`;
-    s += `<text x="64" y="188" text-anchor="middle" fill="#475569" font-size="8.5" font-family="IBM Plex Mono, monospace">N=16 (4×4) / N=64 (8×8)</text>`;
-    s += `<text x="64" y="200" text-anchor="middle" fill="#64748B" font-size="8" font-family="IBM Plex Mono, monospace">32² / 64² / 128² RGB</text>`;
+    s += `<text x="64" y="185" text-anchor="middle" fill="#0F172A" font-size="10" font-weight="700" font-family="IBM Plex Sans, sans-serif">Generated Grid</text>`;
+    s += `<text x="64" y="198" text-anchor="middle" fill="#475569" font-size="8.5" font-family="IBM Plex Mono, monospace">N=16 (4×4) / N=64 (8×8)</text>`;
+    s += `<text x="64" y="210" text-anchor="middle" fill="#64748B" font-size="8" font-family="IBM Plex Mono, monospace">32² / 64² / 128² RGB</text>`;
     s += `</g>`;
 
-    // 2. Real Photo Reference Database Cylinder (bottom-left)
     s += `<g class="eval-node" data-explain="aligned_fid" opacity="${activeBranch === 'A' ? 1 : 0.65}">`;
-    s += `<path d="M 24 252 L 24 316 A 42 11 0 0 0 108 316 L 108 252 Z" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.25"/>`;
-    s += `<ellipse cx="66" cy="252" rx="42" ry="11" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.25"/>`;
-    s += `<path d="M 24 274 A 42 11 0 0 0 108 274" fill="none" stroke="#93C5FD" stroke-width="1" stroke-dasharray="3,2"/>`;
-    s += `<path d="M 24 295 A 42 11 0 0 0 108 295" fill="none" stroke="#93C5FD" stroke-width="1" stroke-dasharray="3,2"/>`;
-    s += `<text x="66" y="272" text-anchor="middle" fill="#1E3A8A" font-size="8.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Oxford Real (200)</text>`;
-    s += `<text x="66" y="292" text-anchor="middle" fill="#1E3A8A" font-size="8.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Aligned v2 (1,202)</text>`;
-    s += `<text x="66" y="313" text-anchor="middle" fill="#1D4ED8" font-size="7.8" font-family="IBM Plex Mono, monospace">.eval_ref_cache</text>`;
-    s += `<text x="66" y="342" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Real Persian Refs</text>`;
-    s += `<text x="66" y="354" text-anchor="middle" fill="#64748B" font-size="8" font-family="IBM Plex Mono, monospace">(μ_r, Σ_r, μ̂_r)</text>`;
+    s += `<path d="M 24 274 L 24 338 A 42 11 0 0 0 108 338 L 108 274 Z" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.25"/>`;
+    s += `<ellipse cx="66" cy="274" rx="42" ry="11" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.25"/>`;
+    s += `<path d="M 24 296 A 42 11 0 0 0 108 296" fill="none" stroke="#93C5FD" stroke-width="1" stroke-dasharray="3,2"/>`;
+    s += `<path d="M 24 317 A 42 11 0 0 0 108 317" fill="none" stroke="#93C5FD" stroke-width="1" stroke-dasharray="3,2"/>`;
+    s += `<text x="66" y="294" text-anchor="middle" fill="#1E3A8A" font-size="8.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Oxford Real (200)</text>`;
+    s += `<text x="66" y="314" text-anchor="middle" fill="#1E3A8A" font-size="8.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Aligned v2 (1,202)</text>`;
+    s += `<text x="66" y="335" text-anchor="middle" fill="#1D4ED8" font-size="7.8" font-family="IBM Plex Mono, monospace">ref div: 20.1–23.5%</text>`;
+    s += `<text x="66" y="364" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Real Persian Refs</text>`;
+    s += `<text x="66" y="376" text-anchor="middle" fill="#64748B" font-size="8" font-family="IBM Plex Mono, monospace">(μ_r, Σ_r, μ̂_r)</text>`;
     s += `</g>`;
 
-    // ---- DISTRIBUTION BUS FROM GENERATED GRID TO 3 BRANCHES ----
-    // To Branch A
-    s += `<path d="M 114 116 C 145 116, 146 84, 194 84" fill="none" stroke="${activeBranch === 'A' ? '#1D4ED8' : '#94A3B8'}" stroke-width="${activeBranch === 'A' ? 2 : 1.25}" marker-end="url(#${activeBranch === 'A' ? 'ev-arr-blue' : 'ev-arr-slate'})"/>`;
-    // From Real Ref Cylinder into Branch A
-    s += `<path d="M 108 282 C 154 282, 152 108, 194 108" fill="none" stroke="${activeBranch === 'A' ? '#1D4ED8' : '#94A3B8'}" stroke-width="${activeBranch === 'A' ? 1.5 : 1}" stroke-dasharray="4,3" marker-end="url(#${activeBranch === 'A' ? 'ev-arr-blue' : 'ev-arr-slate'})" opacity="${opA}"/>`;
-    // To Branch B
-    s += `<path d="M 114 126 C 148 126, 142 222, 194 222" fill="none" stroke="${activeBranch === 'B' ? '#6D28D9' : '#94A3B8'}" stroke-width="${activeBranch === 'B' ? 2 : 1.25}" marker-end="url(#${activeBranch === 'B' ? 'ev-arr-violet' : 'ev-arr-slate'})"/>`;
-    // To Branch C
-    s += `<path d="M 114 136 C 142 136, 134 326, 194 326" fill="none" stroke="${activeBranch === 'C' ? '#047857' : '#94A3B8'}" stroke-width="${activeBranch === 'C' ? 2 : 1.25}" marker-end="url(#${activeBranch === 'C' ? 'ev-arr-green' : 'ev-arr-slate'})"/>`;
+    // Distribution bus
+    s += `<path d="M 114 126 C 145 126, 146 98, 194 98" fill="none" stroke="${activeBranch === 'A' ? '#1D4ED8' : '#94A3B8'}" stroke-width="${activeBranch === 'A' ? 2 : 1.25}" marker-end="url(#${activeBranch === 'A' ? 'ev-arr-blue' : 'ev-arr-slate'})"/>`;
+    s += `<path d="M 108 304 C 154 304, 152 122, 194 122" fill="none" stroke="${activeBranch === 'A' ? '#1D4ED8' : '#94A3B8'}" stroke-width="${activeBranch === 'A' ? 1.5 : 1}" stroke-dasharray="4,3" marker-end="url(#${activeBranch === 'A' ? 'ev-arr-blue' : 'ev-arr-slate'})" opacity="${opA}"/>`;
+    s += `<path d="M 114 136 C 148 136, 142 258, 194 258" fill="none" stroke="${activeBranch === 'B' ? '#6D28D9' : '#94A3B8'}" stroke-width="${activeBranch === 'B' ? 2 : 1.25}" marker-end="url(#${activeBranch === 'B' ? 'ev-arr-violet' : 'ev-arr-slate'})"/>`;
+    s += `<path d="M 114 146 C 142 146, 134 362, 194 362" fill="none" stroke="${activeBranch === 'C' ? '#047857' : '#94A3B8'}" stroke-width="${activeBranch === 'C' ? 2 : 1.25}" marker-end="url(#${activeBranch === 'C' ? 'ev-arr-green' : 'ev-arr-slate'})"/>`;
 
-    // =========================================================================
-    // BRANCH A: ResNet18 Trapezoid -> 512-d Pool -> Gaussian Overlap (FID) + Unit Sphere (Sim)
-    // =========================================================================
+    // BRANCH A: ResNet18 -> 512-d -> FID / Sim / Diversity
     s += `<g opacity="${opA}">`;
-    // Tapered Trapezoid for ResNet18
     s += `<g class="eval-node" data-explain="fid">`;
-    s += `<polygon points="198,52 332,68 332,126 198,142" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.35"/>`;
-    // Subtle internal conv-stage dividers
-    s += `<line x1="234" y1="56.5" x2="234" y2="137.5" stroke="#93C5FD" stroke-width="0.9"/>`;
-    s += `<line x1="270" y1="61" x2="270" y2="133" stroke="#93C5FD" stroke-width="0.9"/>`;
-    s += `<line x1="304" y1="65" x2="304" y2="129" stroke="#93C5FD" stroke-width="0.9"/>`;
-    s += `<text x="260" y="90" text-anchor="middle" fill="#1E3A8A" font-size="10.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Frozen ResNet18</text>`;
-    s += `<text x="260" y="104" text-anchor="middle" fill="#1D4ED8" font-size="8.2" font-family="IBM Plex Mono, monospace">Bicubic 224² → fc=Id</text>`;
-    s += `<text x="260" y="117" text-anchor="middle" fill="#3B82F6" font-size="7.8" font-family="IBM Plex Mono, monospace">ImageNet-1K weights</text>`;
+    s += `<polygon points="198,66 332,82 332,140 198,156" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.35"/>`;
+    s += `<line x1="234" y1="70.5" x2="234" y2="151.5" stroke="#93C5FD" stroke-width="0.9"/>`;
+    s += `<line x1="270" y1="75" x2="270" y2="147" stroke="#93C5FD" stroke-width="0.9"/>`;
+    s += `<line x1="304" y1="79" x2="304" y2="143" stroke="#93C5FD" stroke-width="0.9"/>`;
+    s += `<text x="260" y="104" text-anchor="middle" fill="#1E3A8A" font-size="10.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Frozen ResNet18</text>`;
+    s += `<text x="260" y="118" text-anchor="middle" fill="#1D4ED8" font-size="8.2" font-family="IBM Plex Mono, monospace">Bicubic 224² → fc=Id</text>`;
+    s += `<text x="260" y="131" text-anchor="middle" fill="#3B82F6" font-size="7.8" font-family="IBM Plex Mono, monospace">ImageNet-1K weights</text>`;
     s += `</g>`;
 
-    // 512-d Feature Vector Bar
-    s += `<line x1="332" y1="97" x2="354" y2="97" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#ev-arr-blue)"/>`;
-    s += `<rect x="358" y="69" width="24" height="56" rx="2" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.25"/>`;
+    s += `<line x1="332" y1="111" x2="354" y2="111" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#ev-arr-blue)"/>`;
+    s += `<rect x="358" y="83" width="24" height="56" rx="2" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.25"/>`;
     for (let k = 0; k < 7; k++) {
-      s += `<line x1="362" y1="${76 + k * 7}" x2="378" y2="${76 + k * 7}" stroke="#60A5FA" stroke-width="1.8"/>`;
+      s += `<line x1="362" y1="${90 + k * 7}" x2="378" y2="${90 + k * 7}" stroke="#60A5FA" stroke-width="1.8"/>`;
     }
-    s += `<text x="370" y="138" text-anchor="middle" fill="#1E3A8A" font-size="8" font-weight="600" font-family="IBM Plex Mono, monospace">512-d</text>`;
+    s += `<text x="370" y="152" text-anchor="middle" fill="#1E3A8A" font-size="8" font-weight="600" font-family="IBM Plex Mono, monospace">512-d</text>`;
 
-    // Split from 512-d to Top (Gaussian FID) and Bottom (Unit Sphere Sim)
-    s += `<path d="M 382 86 C 402 86, 402 64, 424 64" fill="none" stroke="${hi('fid') || hi('aligned_fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('fid') || hi('aligned_fid') ? 2 : 1.3}" marker-end="url(#${hi('fid') || hi('aligned_fid') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
-    s += `<path d="M 382 110 C 402 110, 402 128, 424 128" fill="none" stroke="${hi('sim') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('sim') ? 2 : 1.3}" marker-end="url(#${hi('sim') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
-
-    // TOP SUB-BRANCH: Overlapping Gaussian Ellipses (μ_g, Σ_g) vs (μ_r, Σ_r)
     const fidHi = hi('fid') || hi('aligned_fid');
+    s += `<path d="M 382 96 C 402 96, 402 62, 424 62" fill="none" stroke="${fidHi ? '#D94826' : '#1D4ED8'}" stroke-width="${fidHi ? 2 : 1.3}" marker-end="url(#${fidHi ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+    s += `<path d="M 382 111 L 424 111" fill="none" stroke="${hi('sim') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('sim') ? 2 : 1.3}" marker-end="url(#${hi('sim') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+    s += `<path d="M 382 126 C 402 126, 402 164, 424 164" fill="none" stroke="${hi('diversity') ? '#D94826' : '#0369A1'}" stroke-width="${hi('diversity') ? 2 : 1.3}" marker-end="url(#${hi('diversity') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+
+    // A1: Frechet Distance
     s += `<g class="eval-node" data-explain="fid">`;
-    s += `<rect x="428" y="34" width="212" height="58" rx="4" fill="#FFFFFF" stroke="${fidHi ? '#D94826' : '#93C5FD'}" stroke-width="${fidHi ? 2 : 1.2}"/>`;
-    // Real Gaussian ellipse (blue)
-    s += `<ellipse cx="476" cy="64" rx="34" ry="18" transform="rotate(-12 476 64)" fill="#DBEAFE" fill-opacity="0.65" stroke="#1D4ED8" stroke-width="1.2"/>`;
-    s += `<circle cx="476" cy="64" r="2.5" fill="#1D4ED8"/>`;
-    // Gen Gaussian ellipse (amber)
-    s += `<ellipse cx="510" cy="60" rx="28" ry="15" transform="rotate(14 510 60)" fill="#FFEDD5" fill-opacity="0.68" stroke="#D94826" stroke-width="1.2" stroke-dasharray="3,2"/>`;
-    s += `<circle cx="510" cy="60" r="2.5" fill="#D94826"/>`;
-    // Mean vector line
-    s += `<line x1="478" y1="64" x2="508" y2="60" stroke="#0F172A" stroke-width="1.2"/>`;
-    s += `<text x="588" y="55" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Fréchet Distance</text>`;
-    s += `<text x="588" y="69" text-anchor="middle" fill="#334155" font-size="8" font-family="IBM Plex Mono, monospace">‖μ_g−μ_r‖² + Tr(Σ)</text>`;
-    s += `<text x="588" y="82" text-anchor="middle" fill="#64748B" font-size="7.4" font-family="IBM Plex Mono, monospace">eigh(Σ₁^½ Σ₂ Σ₁^½)</text>`;
+    s += `<rect x="428" y="34" width="212" height="52" rx="4" fill="#FFFFFF" stroke="${fidHi ? '#D94826' : '#93C5FD'}" stroke-width="${fidHi ? 2 : 1.2}"/>`;
+    s += `<ellipse cx="474" cy="61" rx="32" ry="16" transform="rotate(-12 474 61)" fill="#DBEAFE" fill-opacity="0.65" stroke="#1D4ED8" stroke-width="1.2"/>`;
+    s += `<circle cx="474" cy="61" r="2.3" fill="#1D4ED8"/>`;
+    s += `<ellipse cx="506" cy="57" rx="26" ry="13" transform="rotate(14 506 57)" fill="#FFEDD5" fill-opacity="0.68" stroke="#D94826" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+    s += `<circle cx="506" cy="57" r="2.3" fill="#D94826"/>`;
+    s += `<line x1="476" y1="61" x2="504" y2="57" stroke="#0F172A" stroke-width="1.1"/>`;
+    s += `<text x="586" y="53" text-anchor="middle" fill="#0F172A" font-size="9.3" font-weight="700" font-family="IBM Plex Sans, sans-serif">Fréchet Distance</text>`;
+    s += `<text x="586" y="66" text-anchor="middle" fill="#334155" font-size="7.8" font-family="IBM Plex Mono, monospace">‖μ_g−μ_r‖² + Tr(Σ)</text>`;
+    s += `<text x="586" y="78" text-anchor="middle" fill="#64748B" font-size="7.2" font-family="IBM Plex Mono, monospace">penalizes Σ_g → 0 collapse</text>`;
     s += `</g>`;
 
-    // FID & Aligned FID Output Pills
-    s += `<line x1="640" y1="53" x2="668" y2="53" stroke="${hi('fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('fid') ? 2 : 1.2}" marker-end="url(#${hi('fid') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
-    s += `<line x1="640" y1="76" x2="668" y2="76" stroke="${hi('aligned_fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('aligned_fid') ? 2 : 1.2}" marker-end="url(#${hi('aligned_fid') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+    s += `<line x1="640" y1="48" x2="668" y2="48" stroke="${hi('fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('fid') ? 2 : 1.2}" marker-end="url(#${hi('fid') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+    s += `<line x1="640" y1="73" x2="668" y2="73" stroke="${hi('aligned_fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('aligned_fid') ? 2 : 1.2}" marker-end="url(#${hi('aligned_fid') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
 
     s += `<g class="eval-node" data-explain="fid">`;
-    s += `<rect x="672" y="38" width="260" height="26" rx="13" fill="${hi('fid') ? '#1D4ED8' : '#EFF6FF'}" stroke="${hi('fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('fid') ? 2 : 1.2}"/>`;
-    s += `<text x="802" y="54.5" text-anchor="middle" fill="${hi('fid') ? '#FFFFFF' : '#1E3A8A'}" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace">FID ↓  (Oxford · N=16 floor ~174 · N=64)</text>`;
+    s += `<rect x="672" y="36" width="260" height="23" rx="11.5" fill="${hi('fid') ? '#1D4ED8' : '#EFF6FF'}" stroke="${hi('fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('fid') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="51" text-anchor="middle" fill="${hi('fid') ? '#FFFFFF' : '#1E3A8A'}" font-size="9" font-weight="700" font-family="IBM Plex Mono, monospace">FID ↓  (Oxford · v23 N=64: 154.2)</text>`;
     s += `</g>`;
 
     s += `<g class="eval-node" data-explain="aligned_fid">`;
-    s += `<rect x="672" y="68" width="260" height="26" rx="13" fill="${hi('aligned_fid') ? '#1D4ED8' : '#EFF6FF'}" stroke="${hi('aligned_fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('aligned_fid') ? 2 : 1.2}"/>`;
-    s += `<text x="802" y="84.5" text-anchor="middle" fill="${hi('aligned_fid') ? '#FFFFFF' : '#1E3A8A'}" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace">Aligned FID ↓  (data_v2 · v20: 145.5)</text>`;
+    s += `<rect x="672" y="62" width="260" height="23" rx="11.5" fill="${hi('aligned_fid') ? '#1D4ED8' : '#EFF6FF'}" stroke="${hi('aligned_fid') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('aligned_fid') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="77" text-anchor="middle" fill="${hi('aligned_fid') ? '#FFFFFF' : '#1E3A8A'}" font-size="9" font-weight="700" font-family="IBM Plex Mono, monospace">Aligned FID ↓  (v22: 141.3 · v26: 273.6)</text>`;
     s += `</g>`;
 
-    // BOTTOM SUB-BRANCH: Unit-Sphere Cosine Angle Arc
+    // A2: Centroid Cosine Similarity
     s += `<g class="eval-node" data-explain="sim">`;
-    s += `<rect x="428" y="100" width="212" height="52" rx="4" fill="#FFFFFF" stroke="${hi('sim') ? '#D94826' : '#93C5FD'}" stroke-width="${hi('sim') ? 2 : 1.2}"/>`;
-    // Unit circle glyph
-    s += `<circle cx="468" cy="126" r="19" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2,2"/>`;
-    // Centroid vector (blue) & sample vector (amber)
-    s += `<line x1="468" y1="126" x2="485" y2="117" stroke="#1D4ED8" stroke-width="1.6"/>`;
-    s += `<line x1="468" y1="126" x2="486" y2="131" stroke="#D94826" stroke-width="1.6"/>`;
-    // Angle arc
-    s += `<path d="M 479 120.5 A 11 11 0 0 1 480 129.5" fill="none" stroke="#0F172A" stroke-width="1.1"/>`;
-    s += `<text x="560" y="121" text-anchor="middle" fill="#0F172A" font-size="9.5" font-weight="700" font-family="IBM Plex Sans, sans-serif">Unit-Sphere Cosine</text>`;
-    s += `<text x="560" y="135" text-anchor="middle" fill="#334155" font-size="8.2" font-family="IBM Plex Mono, monospace">cos(ê_g, μ̂_r) · 100%</text>`;
-    s += `<text x="560" y="146" text-anchor="middle" fill="#64748B" font-size="7.4" font-family="IBM Plex Mono, monospace">zero small-N rank bias</text>`;
+    s += `<rect x="428" y="92" width="212" height="44" rx="4" fill="#FFFFFF" stroke="${hi('sim') ? '#D94826' : '#93C5FD'}" stroke-width="${hi('sim') ? 2 : 1.2}"/>`;
+    s += `<circle cx="464" cy="114" r="15" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2,2"/>`;
+    s += `<line x1="464" y1="114" x2="478" y2="107" stroke="#1D4ED8" stroke-width="1.5"/>`;
+    s += `<line x1="464" y1="114" x2="478" y2="119" stroke="#D94826" stroke-width="1.5"/>`;
+    s += `<text x="558" y="109" text-anchor="middle" fill="#0F172A" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">Centroid Cosine Sim</text>`;
+    s += `<text x="558" y="121" text-anchor="middle" fill="#334155" font-size="7.8" font-family="IBM Plex Mono, monospace">mean cos(ê_i, μ̂_r) · 100%</text>`;
+    s += `<text x="558" y="131" text-anchor="middle" fill="#64748B" font-size="7" font-family="IBM Plex Mono, monospace">ignores sample collapse</text>`;
     s += `</g>`;
 
-    s += `<line x1="640" y1="126" x2="668" y2="126" stroke="${hi('sim') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('sim') ? 2 : 1.2}" marker-end="url(#${hi('sim') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+    s += `<line x1="640" y1="114" x2="668" y2="114" stroke="${hi('sim') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('sim') ? 2 : 1.2}" marker-end="url(#${hi('sim') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
     s += `<g class="eval-node" data-explain="sim">`;
-    s += `<rect x="672" y="113" width="260" height="26" rx="13" fill="${hi('sim') ? '#1D4ED8' : '#EFF6FF'}" stroke="${hi('sim') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('sim') ? 2 : 1.2}"/>`;
-    s += `<text x="802" y="129.5" text-anchor="middle" fill="${hi('sim') ? '#FFFFFF' : '#1E3A8A'}" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace">Persian Sim % ↑  (v1: 62.6% → v20: 86.5%)</text>`;
+    s += `<rect x="672" y="102" width="260" height="24" rx="12" fill="${hi('sim') ? '#1D4ED8' : '#EFF6FF'}" stroke="${hi('sim') ? '#D94826' : '#1D4ED8'}" stroke-width="${hi('sim') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="117.5" text-anchor="middle" fill="${hi('sim') ? '#FFFFFF' : '#1E3A8A'}" font-size="9" font-weight="700" font-family="IBM Plex Mono, monospace">Sim % ↑  (v23: 90.2% · v26: 93.4%)</text>`;
+    s += `</g>`;
+
+    // A3: Pairwise Diversity
+    s += `<g class="eval-node" data-explain="diversity">`;
+    s += `<rect x="428" y="142" width="212" height="46" rx="4" fill="#FFFFFF" stroke="${hi('diversity') ? '#D94826' : '#7DD3FC'}" stroke-width="${hi('diversity') ? 2 : 1.2}"/>`;
+    // Pairwise scatter dots inside circle (spread vs collapsed)
+    s += `<circle cx="464" cy="165" r="15" fill="#F0F9FF" stroke="#0369A1" stroke-width="1"/>`;
+    s += `<circle cx="456" cy="158" r="2.2" fill="#0369A1"/>`;
+    s += `<circle cx="472" cy="160" r="2.2" fill="#0369A1"/>`;
+    s += `<circle cx="460" cy="172" r="2.2" fill="#0369A1"/>`;
+    s += `<circle cx="471" cy="171" r="2.2" fill="#0369A1"/>`;
+    s += `<line x1="456" y1="158" x2="472" y2="160" stroke="#7DD3FC" stroke-width="0.9"/>`;
+    s += `<line x1="456" y1="158" x2="471" y2="171" stroke="#7DD3FC" stroke-width="0.9"/>`;
+    s += `<line x1="460" y1="172" x2="472" y2="160" stroke="#7DD3FC" stroke-width="0.9"/>`;
+    s += `<text x="558" y="159" text-anchor="middle" fill="#0F172A" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">Pairwise Spread (Diversity)</text>`;
+    s += `<text x="558" y="171" text-anchor="middle" fill="#0369A1" font-size="7.8" font-family="IBM Plex Mono, monospace">100 · (1 − mean_{i≠j} cos(ê_i, ê_j))</text>`;
+    s += `<text x="558" y="182" text-anchor="middle" fill="#64748B" font-size="7" font-family="IBM Plex Mono, monospace">catches GAN mode collapse directly</text>`;
+    s += `</g>`;
+
+    s += `<line x1="640" y1="165" x2="668" y2="165" stroke="${hi('diversity') ? '#D94826' : '#0369A1'}" stroke-width="${hi('diversity') ? 2 : 1.2}" marker-end="url(#${hi('diversity') ? 'ev-arr-amber' : 'ev-arr-blue'})"/>`;
+    s += `<g class="eval-node" data-explain="diversity">`;
+    s += `<rect x="672" y="153" width="260" height="24" rx="12" fill="${hi('diversity') ? '#0369A1' : '#F0F9FF'}" stroke="${hi('diversity') ? '#D94826' : '#0369A1'}" stroke-width="${hi('diversity') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="168.5" text-anchor="middle" fill="${hi('diversity') ? '#FFFFFF' : '#0C4A6E'}" font-size="8.8" font-weight="700" font-family="IBM Plex Mono, monospace">Diversity ↑  (v23: 13.9% · v26: 0.07%)</text>`;
     s += `</g>`;
     s += `</g>`;
 
-    // =========================================================================
-    // BRANCH B: ViT-B/16 Patchify -> Transformer Prism -> 48-Breed Softmax Bars
-    // =========================================================================
+    // BRANCH B: ViT-B/16
     s += `<g opacity="${opB}">`;
-    // 16x16 Patch Token Grid
     s += `<g class="eval-node" data-explain="vit_persian">`;
-    s += `<rect x="198" y="196" width="54" height="54" rx="2" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.25"/>`;
+    s += `<rect x="198" y="232" width="54" height="54" rx="2" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.25"/>`;
     for (let k = 1; k < 4; k++) {
-      s += `<line x1="${198 + k * 13.5}" y1="196" x2="${198 + k * 13.5}" y2="250" stroke="#A78BFA" stroke-width="0.8"/>`;
-      s += `<line x1="198" y1="${196 + k * 13.5}" x2="252" y2="${196 + k * 13.5}" stroke="#A78BFA" stroke-width="0.8"/>`;
+      s += `<line x1="${198 + k * 13.5}" y1="232" x2="${198 + k * 13.5}" y2="286" stroke="#A78BFA" stroke-width="0.8"/>`;
+      s += `<line x1="198" y1="${232 + k * 13.5}" x2="252" y2="${232 + k * 13.5}" stroke="#A78BFA" stroke-width="0.8"/>`;
     }
-    s += `<text x="225" y="259" text-anchor="middle" fill="#4C1D95" font-size="7.6" font-family="IBM Plex Mono, monospace">16×16 Patch</text>`;
+    s += `<text x="225" y="295" text-anchor="middle" fill="#4C1D95" font-size="7.6" font-family="IBM Plex Mono, monospace">16×16 Patch</text>`;
 
-    s += `<line x1="252" y1="223" x2="274" y2="223" stroke="#6D28D9" stroke-width="1.35" marker-end="url(#ev-arr-violet)"/>`;
+    s += `<line x1="252" y1="259" x2="274" y2="259" stroke="#6D28D9" stroke-width="1.35" marker-end="url(#ev-arr-violet)"/>`;
 
-    // Stacked Transformer Encoder Prism (3 layered parallelograms/cards)
-    s += `<rect x="288" y="191" width="136" height="54" rx="3" fill="#DDD6FE" stroke="#6D28D9" stroke-width="1"/>`;
-    s += `<rect x="283" y="195" width="136" height="54" rx="3" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1"/>`;
-    s += `<rect x="278" y="199" width="136" height="54" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.35"/>`;
-    s += `<text x="346" y="218" text-anchor="middle" fill="#4C1D95" font-size="10.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">Frozen ViT-B/16</text>`;
-    s += `<text x="346" y="232" text-anchor="middle" fill="#6D28D9" font-size="7.8" font-family="IBM Plex Mono, monospace">dima806/cat_breed_image</text>`;
-    s += `<text x="346" y="244" text-anchor="middle" fill="#7C3AED" font-size="7.6" font-family="IBM Plex Mono, monospace">48-class breed classifier</text>`;
+    s += `<rect x="288" y="227" width="136" height="54" rx="3" fill="#DDD6FE" stroke="#6D28D9" stroke-width="1"/>`;
+    s += `<rect x="283" y="231" width="136" height="54" rx="3" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1"/>`;
+    s += `<rect x="278" y="235" width="136" height="54" rx="3" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.35"/>`;
+    s += `<text x="346" y="254" text-anchor="middle" fill="#4C1D95" font-size="10.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">Frozen ViT-B/16</text>`;
+    s += `<text x="346" y="268" text-anchor="middle" fill="#6D28D9" font-size="7.8" font-family="IBM Plex Mono, monospace">dima806/cat_breed_image</text>`;
+    s += `<text x="346" y="280" text-anchor="middle" fill="#7C3AED" font-size="7.6" font-family="IBM Plex Mono, monospace">48-class breed classifier</text>`;
 
-    s += `<line x1="424" y1="223" x2="448" y2="223" stroke="${hi('vit_persian') ? '#D94826' : '#6D28D9'}" stroke-width="${hi('vit_persian') ? 2 : 1.35}" marker-end="url(#${hi('vit_persian') ? 'ev-arr-amber' : 'ev-arr-violet'})"/>`;
+    s += `<line x1="424" y1="259" x2="448" y2="259" stroke="${hi('vit_persian') ? '#D94826' : '#6D28D9'}" stroke-width="${hi('vit_persian') ? 2 : 1.35}" marker-end="url(#${hi('vit_persian') ? 'ev-arr-amber' : 'ev-arr-violet'})"/>`;
 
-    // Softmax Bar Chart Glyph
-    s += `<rect x="452" y="194" width="188" height="58" rx="4" fill="#FFFFFF" stroke="${hi('vit_persian') ? '#D94826' : '#C4B5FD'}" stroke-width="${hi('vit_persian') ? 2 : 1.2}"/>`;
-    // Mini horizontal bars
-    s += `<text x="462" y="209" fill="#4C1D95" font-size="8" font-weight="700" font-family="IBM Plex Mono, monospace">Persian</text>`;
-    s += `<rect x="514" y="201" width="106" height="9" rx="1.5" fill="#7C3AED"/>`;
-    s += `<text x="625" y="209" fill="#4C1D95" font-size="7.5" font-weight="700" font-family="IBM Plex Mono, monospace">89.6%</text>`;
-    s += `<text x="462" y="224" fill="#64748B" font-size="7.6" font-family="IBM Plex Mono, monospace">Ragdoll</text>`;
-    s += `<rect x="514" y="216" width="16" height="7" rx="1.5" fill="#CBD5E1"/>`;
-    s += `<text x="462" y="237" fill="#64748B" font-size="7.6" font-family="IBM Plex Mono, monospace">Birman</text>`;
-    s += `<rect x="514" y="230" width="10" height="7" rx="1.5" fill="#CBD5E1"/>`;
-    s += `<text x="462" y="248" fill="#94A3B8" font-size="7.2" font-family="IBM Plex Mono, monospace">45 other breeds → softmax[31]</text>`;
+    s += `<rect x="452" y="230" width="188" height="58" rx="4" fill="#FFFFFF" stroke="${hi('vit_persian') ? '#D94826' : '#C4B5FD'}" stroke-width="${hi('vit_persian') ? 2 : 1.2}"/>`;
+    s += `<text x="462" y="245" fill="#4C1D95" font-size="8" font-weight="700" font-family="IBM Plex Mono, monospace">Persian</text>`;
+    s += `<rect x="514" y="237" width="106" height="9" rx="1.5" fill="#7C3AED"/>`;
+    s += `<text x="625" y="245" fill="#4C1D95" font-size="7.5" font-weight="700" font-family="IBM Plex Mono, monospace">89.6%</text>`;
+    s += `<text x="462" y="260" fill="#64748B" font-size="7.6" font-family="IBM Plex Mono, monospace">Ragdoll</text>`;
+    s += `<rect x="514" y="252" width="16" height="7" rx="1.5" fill="#CBD5E1"/>`;
+    s += `<text x="462" y="273" fill="#64748B" font-size="7.6" font-family="IBM Plex Mono, monospace">Birman</text>`;
+    s += `<rect x="514" y="266" width="10" height="7" rx="1.5" fill="#CBD5E1"/>`;
+    s += `<text x="462" y="284" fill="#94A3B8" font-size="7.2" font-family="IBM Plex Mono, monospace">45 other breeds → softmax[31]</text>`;
 
-    s += `<line x1="640" y1="223" x2="668" y2="223" stroke="${hi('vit_persian') ? '#D94826' : '#6D28D9'}" stroke-width="${hi('vit_persian') ? 2 : 1.3}" marker-end="url(#${hi('vit_persian') ? 'ev-arr-amber' : 'ev-arr-violet'})"/>`;
+    s += `<line x1="640" y1="259" x2="668" y2="259" stroke="${hi('vit_persian') ? '#D94826' : '#6D28D9'}" stroke-width="${hi('vit_persian') ? 2 : 1.3}" marker-end="url(#${hi('vit_persian') ? 'ev-arr-amber' : 'ev-arr-violet'})"/>`;
 
-    // Output pill
-    s += `<rect x="672" y="206" width="260" height="34" rx="17" fill="${hi('vit_persian') ? '#6D28D9' : '#F5F3FF'}" stroke="${hi('vit_persian') ? '#D94826' : '#6D28D9'}" stroke-width="${hi('vit_persian') ? 2 : 1.2}"/>`;
-    s += `<text x="802" y="220.5" text-anchor="middle" fill="${hi('vit_persian') ? '#FFFFFF' : '#4C1D95'}" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace">ViT P(Persian) ↑</text>`;
-    s += `<text x="802" y="233" text-anchor="middle" fill="${hi('vit_persian') ? '#EDE9FE' : '#6D28D9'}" font-size="7.8" font-family="IBM Plex Mono, monospace">Real 87.6% · v19 53.8% · v20 89.6%</text>`;
+    s += `<rect x="672" y="242" width="260" height="34" rx="17" fill="${hi('vit_persian') ? '#6D28D9' : '#F5F3FF'}" stroke="${hi('vit_persian') ? '#D94826' : '#6D28D9'}" stroke-width="${hi('vit_persian') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="256.5" text-anchor="middle" fill="${hi('vit_persian') ? '#FFFFFF' : '#4C1D95'}" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace">ViT P(Persian) ↑</text>`;
+    s += `<text x="802" y="269" text-anchor="middle" fill="${hi('vit_persian') ? '#EDE9FE' : '#6D28D9'}" font-size="7.8" font-family="IBM Plex Mono, monospace">Real 87.6% · v20 89.6% · v23 83.7%</text>`;
     s += `</g>`;
     s += `</g>`;
 
-    // =========================================================================
-    // BRANCH C: 3x3 Laplacian Kernel Stencil + 2x2 Staircase Grid Probe
-    // =========================================================================
+    // BRANCH C: Pixel Ops
     s += `<g opacity="${opC}">`;
-    // Grayscale Luma converter badge
-    s += `<rect x="198" y="304" width="66" height="44" rx="3" fill="#D1FAE5" stroke="#047857" stroke-width="1.25"/>`;
-    s += `<text x="231" y="323" text-anchor="middle" fill="#064E3B" font-size="9" font-weight="700" font-family="IBM Plex Sans, sans-serif">Pixel Ops</text>`;
-    s += `<text x="231" y="336" text-anchor="middle" fill="#047857" font-size="7.6" font-family="IBM Plex Mono, monospace">[0, 1] RGB/Y</text>`;
+    s += `<rect x="198" y="340" width="66" height="44" rx="3" fill="#D1FAE5" stroke="#047857" stroke-width="1.25"/>`;
+    s += `<text x="231" y="359" text-anchor="middle" fill="#064E3B" font-size="9" font-weight="700" font-family="IBM Plex Sans, sans-serif">Pixel Ops</text>`;
+    s += `<text x="231" y="372" text-anchor="middle" fill="#047857" font-size="7.6" font-family="IBM Plex Mono, monospace">[0, 1] RGB/Y</text>`;
 
-    // Split to Top (3x3 Laplacian) and Bottom (2x2 Grid Probe)
-    s += `<path d="M 264 316 C 282 316, 282 308, 298 308" fill="none" stroke="${hi('lap_var') ? '#D94826' : '#047857'}" stroke-width="${hi('lap_var') ? 2 : 1.25}" marker-end="url(#${hi('lap_var') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
-    s += `<path d="M 264 336 C 282 336, 282 350, 298 350" fill="none" stroke="${hi('ratio_2x2') ? '#D94826' : '#047857'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.25}" marker-end="url(#${hi('ratio_2x2') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
+    s += `<path d="M 264 352 C 282 352, 282 344, 298 344" fill="none" stroke="${hi('lap_var') ? '#D94826' : '#047857'}" stroke-width="${hi('lap_var') ? 2 : 1.25}" marker-end="url(#${hi('lap_var') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
+    s += `<path d="M 264 372 C 282 372, 282 386, 298 386" fill="none" stroke="${hi('ratio_2x2') ? '#D94826' : '#047857'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.25}" marker-end="url(#${hi('ratio_2x2') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
 
-    // TOP: 3x3 Laplacian Stencil + Sparkline
     s += `<g class="eval-node" data-explain="lap_var">`;
-    s += `<rect x="302" y="290" width="338" height="38" rx="4" fill="#FFFFFF" stroke="${hi('lap_var') ? '#D94826' : '#6EE7B7'}" stroke-width="${hi('lap_var') ? 2 : 1.2}"/>`;
-    // 3x3 Kernel mini matrix
+    s += `<rect x="302" y="326" width="338" height="38" rx="4" fill="#FFFFFF" stroke="${hi('lap_var') ? '#D94826' : '#6EE7B7'}" stroke-width="${hi('lap_var') ? 2 : 1.2}"/>`;
     const kVals = ['0','+1','0','+1','-4','+1','0','+1','0'];
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 3; c++) {
-        const kx = 310 + c * 14, ky = 294 + r * 10;
+        const kx = 310 + c * 14, ky = 330 + r * 10;
         const isC = r === 1 && c === 1;
         s += `<rect x="${kx}" y="${ky}" width="13.5" height="9.5" fill="${isC ? '#047857' : '#ECFDF5'}" stroke="#047857" stroke-width="0.6"/>`;
         s += `<text x="${kx + 6.75}" y="${ky + 7.2}" text-anchor="middle" fill="${isC ? '#FFFFFF' : '#064E3B'}" font-size="6.8" font-weight="700" font-family="IBM Plex Mono, monospace">${kVals[r * 3 + c]}</text>`;
       }
     }
-    // Fur HF waveform sparkline
-    s += `<path d="M 365 310 L 372 300 L 378 318 L 384 297 L 390 320 L 396 302 L 402 315 L 408 308 L 414 311" fill="none" stroke="#047857" stroke-width="1.4"/>`;
-    s += `<text x="530" y="306" text-anchor="middle" fill="#0F172A" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">3×3 Laplacian Variance (HF Fur/Whiskers)</text>`;
-    s += `<text x="530" y="319" text-anchor="middle" fill="#047857" font-size="7.8" font-family="IBM Plex Mono, monospace">Var(K_lap * Y) · blurry v17: 0.0052 → v20: 0.0171</text>`;
+    s += `<path d="M 365 346 L 372 336 L 378 354 L 384 333 L 390 356 L 396 338 L 402 351 L 408 344 L 414 347" fill="none" stroke="#047857" stroke-width="1.4"/>`;
+    s += `<text x="530" y="342" text-anchor="middle" fill="#0F172A" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">3×3 Laplacian Variance (HF Fur/Whiskers)</text>`;
+    s += `<text x="530" y="355" text-anchor="middle" fill="#047857" font-size="7.8" font-family="IBM Plex Mono, monospace">Var(K_lap * Y) · v17: 0.0052 · v20: 0.0141 · v26: 0.0154</text>`;
     s += `</g>`;
 
-    s += `<line x1="640" y1="309" x2="668" y2="309" stroke="${hi('lap_var') ? '#D94826' : '#047857'}" stroke-width="${hi('lap_var') ? 2 : 1.25}" marker-end="url(#${hi('lap_var') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
+    s += `<line x1="640" y1="345" x2="668" y2="345" stroke="${hi('lap_var') ? '#D94826' : '#047857'}" stroke-width="${hi('lap_var') ? 2 : 1.25}" marker-end="url(#${hi('lap_var') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
     s += `<g class="eval-node" data-explain="lap_var">`;
-    s += `<rect x="672" y="295" width="260" height="27" rx="13.5" fill="${hi('lap_var') ? '#047857' : '#ECFDF5'}" stroke="${hi('lap_var') ? '#D94826' : '#047857'}" stroke-width="${hi('lap_var') ? 2 : 1.2}"/>`;
-    s += `<text x="802" y="312" text-anchor="middle" fill="${hi('lap_var') ? '#FFFFFF' : '#064E3B'}" font-size="9.3" font-weight="700" font-family="IBM Plex Mono, monospace">Sharpness (lap_var) ↑ · Real 0.0285</text>`;
+    s += `<rect x="672" y="331" width="260" height="27" rx="13.5" fill="${hi('lap_var') ? '#047857' : '#ECFDF5'}" stroke="${hi('lap_var') ? '#D94826' : '#047857'}" stroke-width="${hi('lap_var') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="348" text-anchor="middle" fill="${hi('lap_var') ? '#FFFFFF' : '#064E3B'}" font-size="9.3" font-weight="700" font-family="IBM Plex Mono, monospace">Sharpness (lap_var) ↑ · Real 0.0285</text>`;
     s += `</g>`;
 
-    // BOTTOM: 2x2 Staircase Grid Probe + Contrast Std
     s += `<g class="eval-node" data-explain="ratio_2x2">`;
-    s += `<rect x="302" y="333" width="338" height="38" rx="4" fill="#FFFFFF" stroke="${hi('ratio_2x2') ? '#D94826' : '#6EE7B7'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.2}"/>`;
-    // 4x4 pixel grid showing two 2x2 blocks (within vs across boundary)
-    s += `<rect x="312" y="338" width="28" height="28" fill="#ECFDF5" stroke="#047857" stroke-width="1"/>`;
-    s += `<line x1="326" y1="338" x2="326" y2="366" stroke="#D94826" stroke-width="1.8"/>`;
-    s += `<line x1="312" y1="352" x2="340" y2="352" stroke="#D94826" stroke-width="1.8"/>`;
-    s += `<line x1="319" y1="338" x2="319" y2="366" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
-    s += `<line x1="333" y1="338" x2="333" y2="366" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
-    s += `<line x1="312" y1="345" x2="340" y2="345" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
-    s += `<line x1="312" y1="359" x2="340" y2="359" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
-    s += `<text x="494" y="349" text-anchor="middle" fill="#0F172A" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">2×2 Staircase Probe &amp; Global Contrast σ</text>`;
-    s += `<text x="494" y="362" text-anchor="middle" fill="#047857" font-size="7.8" font-family="IBM Plex Mono, monospace">|Δ_across| / |Δ_within| · v17: 1.20 → v19/v20: 1.00</text>`;
+    s += `<rect x="302" y="369" width="338" height="38" rx="4" fill="#FFFFFF" stroke="${hi('ratio_2x2') ? '#D94826' : '#6EE7B7'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.2}"/>`;
+    s += `<rect x="312" y="374" width="28" height="28" fill="#ECFDF5" stroke="#047857" stroke-width="1"/>`;
+    s += `<line x1="326" y1="374" x2="326" y2="402" stroke="#D94826" stroke-width="1.8"/>`;
+    s += `<line x1="312" y1="388" x2="340" y2="388" stroke="#D94826" stroke-width="1.8"/>`;
+    s += `<line x1="319" y1="374" x2="319" y2="402" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
+    s += `<line x1="333" y1="374" x2="333" y2="402" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
+    s += `<line x1="312" y1="381" x2="340" y2="381" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
+    s += `<line x1="312" y1="395" x2="340" y2="395" stroke="#6EE7B7" stroke-width="0.9" stroke-dasharray="2,1"/>`;
+    s += `<text x="494" y="385" text-anchor="middle" fill="#0F172A" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">2×2 Staircase Probe &amp; Global Contrast σ</text>`;
+    s += `<text x="494" y="398" text-anchor="middle" fill="#047857" font-size="7.8" font-family="IBM Plex Mono, monospace">|Δ_across| / |Δ_within| · v17: 1.20 · v27: 0.98</text>`;
     s += `</g>`;
 
-    s += `<line x1="640" y1="352" x2="668" y2="352" stroke="${hi('ratio_2x2') ? '#D94826' : '#047857'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.25}" marker-end="url(#${hi('ratio_2x2') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
+    s += `<line x1="640" y1="388" x2="668" y2="388" stroke="${hi('ratio_2x2') ? '#D94826' : '#047857'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.25}" marker-end="url(#${hi('ratio_2x2') ? 'ev-arr-amber' : 'ev-arr-green'})"/>`;
     s += `<g class="eval-node" data-explain="ratio_2x2">`;
-    s += `<rect x="672" y="338" width="260" height="27" rx="13.5" fill="${hi('ratio_2x2') ? '#047857' : '#ECFDF5'}" stroke="${hi('ratio_2x2') ? '#D94826' : '#047857'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.2}"/>`;
-    s += `<text x="802" y="355" text-anchor="middle" fill="${hi('ratio_2x2') ? '#FFFFFF' : '#064E3B'}" font-size="9.3" font-weight="700" font-family="IBM Plex Mono, monospace">2×2 Ratio → 1.00 · contrast_std</text>`;
+    s += `<rect x="672" y="374" width="260" height="27" rx="13.5" fill="${hi('ratio_2x2') ? '#047857' : '#ECFDF5'}" stroke="${hi('ratio_2x2') ? '#D94826' : '#047857'}" stroke-width="${hi('ratio_2x2') ? 2 : 1.2}"/>`;
+    s += `<text x="802" y="391" text-anchor="middle" fill="${hi('ratio_2x2') ? '#FFFFFF' : '#064E3B'}" font-size="9.3" font-weight="700" font-family="IBM Plex Mono, monospace">2×2 Ratio → 1.00 · contrast_std</text>`;
     s += `</g>`;
     s += `</g>`;
 
@@ -486,7 +496,7 @@
       <div class="mx-head">
         <div>
           <span class="mono" style="font-size:0.72rem;font-weight:700;color:var(--amber);letter-spacing:0.05em;">FIG. 1 · EVALUATION PIPELINE (eval_metrics.py)</span>
-          <div style="font-size:0.78rem;color:var(--ink-2);">Click any branch or pill below to highlight its exact computation path, formula, and real-photo benchmark.</div>
+          <div style="font-size:0.78rem;color:var(--ink-2);">Click any branch or metric pill to inspect its formula, blind spots, and real-photo benchmark.</div>
         </div>
         <div class="row" style="gap:0.35rem;">
           <div class="row" id="mx-tabs">${tabsHtml}</div>
@@ -494,7 +504,7 @@
         </div>
       </div>
 
-      <svg class="mx-svg" id="eval-pipeline-svg" viewBox="0 0 960 390" preserveAspectRatio="xMidYMid meet">
+      <svg class="mx-svg" id="eval-pipeline-svg" viewBox="0 0 960 424" preserveAspectRatio="xMidYMid meet">
         ${renderEvalPipelineSvg(key)}
       </svg>
 
@@ -925,7 +935,7 @@
         e1:   { title: 'Encoder 1 (32×32)', shape: '3 → 24 → 24', prec: 'INT8 · Q8.8', ops: '2× Conv3×3 + Folded BN + t_emb + ReLU6 (15 layers total)', buf: 'buf_s1 (48 KB)' },
         e2:   { title: 'Encoder 2 (16×16)', shape: '24 → 48 → 48', prec: 'INT8 · Q8.8', ops: 'AvgPool 2×2 + 2× Conv3×3 + Folded BN + ReLU6', buf: 'buf_s2 (24 KB)' },
         e3:   { title: 'Encoder 3 (8×8)', shape: '48 → 96 → 96', prec: 'INT8 · Q8.8', ops: 'AvgPool 2×2 + 2× Conv3×3 + Folded BN + ReLU6', buf: 'buf_s3 (12 KB)' },
-        bot:  { title: 'Bottleneck (4×4 Global RF)', shape: '96 → 128 → 128', prec: 'INT8 · Q8.8', ops: '2× Conv3×3 at 4×4 spans entire 32×32 face → coherent eyes, ears, flat nose!', buf: 'buf_a / buf_b (4 KB)' },
+        bot:  { title: 'Bottleneck (4×4 Global RF)', shape: '96 → 128 → 128', prec: 'INT8 · Q8.8', ops: '2× Conv3×3 at 4×4 spans the full 32×32 face, aligning eyes, ears, and nose.', buf: 'buf_a / buf_b (4 KB)' },
         d3:   { title: 'Decoder 3 (8×8)', shape: '(128+96=224) → 96 → 96', prec: 'INT8 · Q8.8', ops: 'Nearest 2× + Concat buf_s3 + 2× Conv3×3 + ReLU6', buf: 'buf_a / buf_b' },
         d2:   { title: 'Decoder 2 (16×16)', shape: '(96+48=144) → 48 → 48', prec: 'INT8 · Q8.8', ops: 'Nearest 2× + Concat buf_s2 + 2× Conv3×3 + ReLU6', buf: 'buf_a / buf_b' },
         d1:   { title: 'Decoder 1 + Out Conv (32×32)', shape: '(48+24=72) → 24 → 3', prec: 'INT8 · Q8.8', ops: 'Nearest 2× + Concat buf_s1 + Conv3×3 + Linear OutConv', buf: 'buf_eps (6 KB)' },
@@ -1020,7 +1030,7 @@
         d2:   { title: 'Residual Dec 2 (16×16)', shape: '(160+96) → 96', prec: 'INT8 QAT · Q8.8', ops: 'Nearest 2× + Concat buf_s2 + Residual Conv block', buf: 'buf_a / buf_b' },
         d1:   { title: 'Residual Dec 1 + CFG Mix', shape: '(96+48) → 48 → 3', prec: 'INT8 · Q8.8 CFG', ops: 'Linear OutConv → Pure-integer CFG: ε = ε_u + ((w_q8 · (ε_c − ε_u)) >> 8), w=2.0–2.5', buf: 'buf_eps, buf_eps_u' },
         cond: { title: 'Time + Class Conditioning Rail (CFG)', shape: '[steps × 2 classes × C]', prec: 'Q8.8 INT16 LUT', ops: 'Separate baked bias tables for c=0 (uncond cat) and c=1 (studio Persian)', buf: 'PERSIAN.BIN v2' },
-        blk:  { title: 'v6–v11 Residual Block (flags & 1)', shape: 'Conv_a → Conv_b ⊕', prec: 'STE INT8 + Q8.8 QAT', ops: 'Every _b conv adds skip from _a output before ReLU6 — unlocked 2.8M capacity', buf: 'buf_a ↔ buf_b' }
+        blk:  { title: 'v6–v11 Residual Block (flags & 1)', shape: 'Conv_a → Conv_b ⊕', prec: 'STE INT8 + Q8.8 QAT', ops: 'Every _b conv adds skip from _a output before ReLU6, stabilizing 2.8M-parameter training.', buf: 'buf_a ↔ buf_b' }
       },
       render: (uid) => {
         let s = svgDefs(uid);
@@ -1051,7 +1061,7 @@
         s += isoSlab({ id: 'e3', cx: 356, cy: 222, w: 34, h: 48, pal: 'int8', topLbl: '8×8', botLbl: 'Enc 3', botSub: '160ch · Res', badge: '⊕' });
         s += trapezoidOp({ id: 'bot', cx: 404, cy: 246, w: 22, hLeft: 32, hRight: 22, pal: 'int8', glyph: '↓2' });
 
-        // Valley floor: Bottleneck 4x4 + 4x4 Self-Attention Diamond!
+        // Valley floor: Bottleneck 4x4 + 4x4 Self-Attention Diamond
         s += isoSlab({ id: 'bot', cx: 446, cy: 258, w: 36, h: 34, pal: 'int8', topLbl: '4×4', botLbl: 'Bot', botSub: '256ch' });
         s += arrow(472, 258, 488, 258, uid);
         s += attnDiamond({ id: 'attn', cx: 522, cy: 258, r: 24, heads: 1, label: '4×4 MHSA', sub: '16t · d=64', caption: 'EXP_LUT (>>3)' });
@@ -1116,10 +1126,10 @@
         attn4: { title: '4×4 Bottleneck Self-Attention', shape: '352ch (16 tokens, d=64)', prec: 'INT8 · EXP_LUT', ops: '352ch bottleneck conv + 4×4 global self-attention via 256-entry EXP_LUT', buf: 'buf_a / attn_scratch' },
         attn8: { title: '8×8 Decoder Self-Attention (v17+)', shape: '224ch (64 tokens, d=64)', prec: 'INT8 · EXP_LUT', ops: 'Inserted after Dec 3_b (flags & 16, +57 KB) — aligns whiskers, eyes, ear tips globally', buf: 'attn_scratch (16 KB)' },
         dec:   { title: 'Wide Residual Decoder (224 → 128 → 64 → 3)', shape: '8² → 16² → 32²×3', prec: 'INT8 QAT · Q4.11', ops: 'Nearest 2× + Skip Concat + Residual Conv3×3 + CFG mix → clean 32×32 cat', buf: 'buf_a / buf_b (512 KB)' },
-        esr:   { title: 'ESRGAN386-64 Trunk (v19, BN-Free)', shape: '32×32×64 (5× Scaled-Res)', prec: 'INT8 QAT · Q4.11', ops: '5× BN-free residual blocks scaled by >>2 (×0.25) trained with VGG19 + RaGAN PatchD + FFT HF', buf: 'buf_a / buf_b (reused!)' },
-        ps2:   { title: 'PixelShuffle 2× Unfolding Prism', shape: '32×32×(4×C) → 64×64×C → 3', prec: 'INT8 · Q4.11', ops: 'Zero-staircase sub-pixel shuffle + 2 HR Conv3×3 + pure-integer Bilinear 2× skip (2×2 ratio 1.20→0.998!)', buf: 'buf_sr_in / buf_sr_x' },
+        esr:   { title: 'ESRGAN386-64 Trunk (v19, BN-Free)', shape: '32×32×64 (5× Scaled-Res)', prec: 'INT8 QAT · Q4.11', ops: '5× BN-free residual blocks scaled by >>2 (×0.25) trained with VGG19 + RaGAN PatchD + FFT HF', buf: 'buf_a / buf_b (reused)' },
+        ps2:   { title: 'PixelShuffle 2× Unfolding Prism', shape: '32×32×(4×C) → 64×64×C → 3', prec: 'INT8 · Q4.11', ops: 'Sub-pixel shuffle + 2 HR Conv3×3 + pure-integer Bilinear 2× skip (2×2 ratio 1.20→0.998)', buf: 'buf_sr_in / buf_sr_x' },
         vga:   { title: 'VGA Mode 13h Adaptive DAC', shape: '64×64×3 → 256 6-bit RGB', prec: '6-bit DAC + 2×2 Bayer', ops: '8-level integer median-cut builds custom 256-color fur palette per cat → 0xA0000', buf: 'VGA VRAM (64 KB)' },
-        blk:   { title: 'ESRGAN386-64 BN-Free Micro-Block', shape: '64ch → 64ch (×0.25 skip)', prec: 'INT8 × Q4.11', ops: 'Conv3×3 → ReLU6 → Conv3×3 → SAR 2 (>>2) → ⊕ Skip (zero BatchNorm artifacts)', buf: 'Zero extra RAM!' }
+        blk:   { title: 'ESRGAN386-64 BN-Free Micro-Block', shape: '64ch → 64ch (×0.25 skip)', prec: 'INT8 × Q4.11', ops: 'Conv3×3 → ReLU6 → Conv3×3 → SAR 2 (>>2) → ⊕ Skip (no BatchNorm)', buf: 'Reuses U-Net pool' }
       },
       render: (uid) => {
         let s = svgDefs(uid);
@@ -1154,7 +1164,7 @@
         s += arrow(274, 224, 290, 240, uid);
         s += attnDiamond({ id: 'attn4', cx: 316, cy: 252, r: 22, heads: 1, label: '4×4', sub: '352ch' });
 
-        // Up to 8x8 Dec + 8x8 Attn Diamond!
+        // Up to 8x8 Dec + 8x8 Attn Diamond
         s += arrow(342, 242, 360, 226, uid);
         s += attnDiamond({ id: 'attn8', cx: 386, cy: 210, r: 21, heads: 1, label: '8×8', sub: '224ch' });
 
@@ -1183,7 +1193,7 @@
         // HR Refine Slab + Bilinear 2x Skip ⊕
         s += isoSlab({ id: 'ps2', cx: 790, cy: 132, w: 22, h: 92, pal: 'gan', topLbl: '64×64', botLbl: '2× HR Conv', botSub: '32→3ch' });
 
-        // Curved Bilinear 2x Skip over ESRGAN trunk into ⊕!
+        // Curved Bilinear 2x Skip over ESRGAN trunk into ⊕
         s += curveArrow('M 576,132 C 576,244 828,244 838,154', uid, '#047857', true, `arx-arr-gan-${uid}`);
         s += `<rect x="652" y="218" width="114" height="14" rx="2" fill="#FFFFFF" opacity="0.92"/>`;
         s += `<text x="709" y="228" text-anchor="middle" fill="#047857" font-size="7.5" font-weight="600" font-family="IBM Plex Mono, monospace">Bilinear 2× Int Skip</text>`;
@@ -1209,7 +1219,7 @@
 
         s += `<rect x="582" y="318" width="382" height="90" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>`;
         s += `<text x="598" y="338" fill="#0F172A" font-size="8.6" font-weight="700" font-family="IBM Plex Mono, monospace">v19 BREAKTHROUGH METRICS (386 INT8)</text>`;
-        s += `<text x="598" y="355" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• PixelShuffle + Bilinear skip crushed 2×2 staircasing: 1.202 → 0.998.</text>`;
+        s += `<text x="598" y="355" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• PixelShuffle + Bilinear skip cut 2×2 staircasing: 1.202 → 0.998.</text>`;
         s += `<text x="598" y="371" fill="#334155" font-size="8.1" font-family="IBM Plex Sans, sans-serif">• Sharpness lap_var tripled: 0.0052 (v17) → 0.0132 (v19), FID 229.8.</text>`;
         s += `<text x="598" y="387" fill="#64748B" font-size="7.7" font-family="IBM Plex Mono, monospace">• Footprint: 5,659 KB BIN + 1,334 KB buffers = 6.99 MB / 8.00 MB</text>`;
         return s;
@@ -1217,25 +1227,25 @@
     },
 
     /* -----------------------------------------------------------------------
-     * 5. v20–v23 — Native 64×64 Space-to-Depth RF ADM-U-Net + NF4-blk36 (9.34M)
+     * 5. v20–v23, v25 — Native 64×64 Space-to-Depth RF ADM-U-Net + NF4-blk36 (9.34M)
      * ----------------------------------------------------------------------- */
     v20: {
       fam: 'v20',
       figNum: 'FIG. 2E',
-      title: 'v20–v23 — Native 64×64 Space-to-Depth RF ADM-U-Net + NF4-blk36 (9.34M)',
-      summary: '9.34M params packed into 5.66 MB (4.22 bpp NF4-blk36) · ~6.65 MB RAM · 25-step Heun ODE · ViT P(Persian) 89.6%',
+      title: 'v20–v23, v25 — Native 64×64 RF ADM-U-Net + NF4-blk36 (9.34M) → 128×128',
+      summary: '9.34M params in 5.66–6.12 MB (4.22 bpp NF4-blk36) · ~6.65–6.82 MB RAM · 8–25 RF steps · Best Aligned FID64 141.3 (v22) / 143.4 (v23)',
       nodes: {
-        s2d:    { title: 'PixelUnshuffle 2×2 (Space-to-Depth)', shape: '64×64×3 → 32×32×12', prec: 'INT16 Boundary (fmt=1)', ops: 'Losslessly folds 64×64 RGB into 32×32×12 — native 64×64 generation at 32×32 compute cost!', buf: 'WorkV3.x (24 KB)' },
+        s2d:    { title: 'PixelUnshuffle 2×2 (Space-to-Depth)', shape: '64×64×3 → 32×32×12', prec: 'INT16 Boundary (fmt=1)', ops: 'Losslessly folds 64×64 RGB into 32×32×12 for native 64×64 generation at 32×32 spatial cost.', buf: 'WorkV3.x (24 KB)' },
         e1:     { title: 'ADM Encoder 1 (32×32)', shape: '12 → 64 (2× ADM ResBlocks)', prec: 'NF4-blk36 (4.22 bpp)', ops: 'GroupNorm(isqrt64) + SiLU 513-LUT + NF4 Conv3×3 + AdaGN(1+γ,β) + unclamped skip', buf: 'WorkV3.s1 (128 KB)' },
         e2:     { title: 'ADM Encoder 2 (16×16)', shape: '64 → 128 (2× ADM ResBlocks)', prec: 'NF4-blk36 (4.22 bpp)', ops: 'AvgPool 2×2 + 2× NF4 ADM ResBlocks (on-the-fly nibble unpack to w_tmp)', buf: 'WorkV3.s2 (64 KB)' },
         e3:     { title: 'ADM Encoder 3 + 4H MHSA (8×8)', shape: '128 → 224 + 4H MHSA', prec: 'NF4-blk36 + INT8 Attn', ops: '2× ADM ResBlocks + 4-Head MHSA (d_attn=128 = 4×32, 64 tokens, single-div EXP_LUT)', buf: 'WorkV3.s3 (28 KB)' },
         bot:    { title: 'Bottleneck 4×4 + 4-Head MHSA', shape: '224 → 352 + 4H MHSA', prec: 'NF4-blk36 + INT8 Attn', ops: 'ResBlock → 4-Head MHSA (16 tokens, 4×32) → ResBlock; global symmetry & coat coherence', buf: 'WorkV3.pool (640 KB)' },
-        d3:     { title: 'ADM Decoder 3 + 4H MHSA (8×8)', shape: '(352+224) → 224 + 4H MHSA', prec: 'NF4-blk36 + INT8 Attn', ops: 'Bilinear 2× ↑ (zero checkerboard!) + Concat s3 + 2× ADM ResBlocks + 4H MHSA', buf: 'WorkV3.pool' },
+        d3:     { title: 'ADM Decoder 3 + 4H MHSA (8×8)', shape: '(352+224) → 224 + 4H MHSA', prec: 'NF4-blk36 + INT8 Attn', ops: 'Bilinear 2× ↑ + Concat s3 + 2× ADM ResBlocks + 4H MHSA', buf: 'WorkV3.pool' },
         d2:     { title: 'ADM Decoder 2 (16×16)', shape: '(224+128) → 128', prec: 'NF4-blk36 (4.22 bpp)', ops: 'Bilinear 2× ↑ + Concat s2 + 2× ADM ResBlocks with AdaGN modulation', buf: 'WorkV3.pool' },
         d1:     { title: 'ADM Decoder 1 + INT16 Out (32×32)', shape: '(128+64) → 64 → 12', prec: 'NF4 + INT16 Out (fmt=1)', ops: 'Bilinear 2× ↑ + Concat s1 + OutGN + SiLU + INT16 Conv3×3 → velocity v_θ(x_t, t)', buf: 'WorkV3.v1 / v2 (48 KB)' },
-        ps2:    { title: 'Heun 2nd-Order RF ODE + PixelShuffle 2×2', shape: '32×32×12 → 64×64×3', prec: 'Q4.11 / INT16', ops: '25-step Rectified Flow Heun predictor-corrector + Guidance Interval [0.15, 0.85] → Unfold 64×64 RGB', buf: 'WorkV3.x_tmp (24 KB)' },
-        esr128: { title: 'Optional Late-PixelShuffle ESRGAN128', shape: '64×64×3 → 128×128×3', prec: 'INT8 (flags_v3 & 1)', ops: '3→32 + 3× scaled-res (>>2) + 32→12 + PixelShuffle 2× + Bilinear skip (streamed in v22/v23)', buf: 'WorkV3.pool (reused)' },
-        cond:   { title: 'Live AdaGN Conditioning Rail (t + Class/Coat)', shape: 't_sin(64) → MLP(128) + emb → 2·C', prec: 'INT8 MLP · Q4.11', ops: 'Live time MLP + class/coat embedding (Any/White/Ginger/Silver/Black/Calico) injects (1+γ)·GN(x)+β into every ResBlock', buf: 'Stack (2 KB)' },
+        ps2:    { title: 'RF ODE Solver + PixelShuffle 2×2', shape: '32×32×12 → 64×64×3', prec: 'Q4.11 / INT16', ops: '25-step Heun ODE (v20–v22), 8-step CFG-baked Euler distillation (v23, 10.6× fewer NFEs), or Autoguidance (v25) → Unfold 64×64 RGB', buf: 'WorkV3.x_tmp (24 KB)' },
+        esr128: { title: 'Late-PixelShuffle ESRGAN128 / Streamed Refiner', shape: '64×64×3 → 128×128×3', prec: 'INT8 (flags_v3 & 1 / 4)', ops: '32ch×3 LateESRGAN128 in v21–v23, or disk-streamed 64ch×8 refiner (301 KB) in v25 after freeing Stage-1 U-Net.', buf: 'WorkV3.pool (reused)' },
+        cond:   { title: 'Live AdaGN Conditioning Rail (t + Class/Coat)', shape: 't_sin(64) → MLP(128) + emb → 2·C', prec: 'INT8 MLP · Q4.11', ops: 'Time MLP + 8-class coat embedding (Any/White/Ginger/Silver/Black/Calico) injects (1+γ)·GN(x)+β into every ResBlock', buf: 'Stack (2 KB)' },
         blk:    { title: 'ADM ResBlock (Zero BatchNorm, Zero Clamping)', shape: 'GN→SiLU→NF4→AdaGN→SiLU→NF4⊕', prec: 'NF4-blk36 + isqrt64', ops: 'Exact 64-bit integer √ for GroupNorm, 513-entry linear-interp SiLU LUT, 36-weight NF4 codebook blocks', buf: 'w_tmp (12 KB unpack)' }
       },
       render: (uid) => {
@@ -1321,11 +1331,11 @@
 
         // v20 Highlight Card
         s += `<rect x="672" y="320" width="292" height="94" rx="4" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.15"/>`;
-        s += `<text x="686" y="339" fill="#78350F" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">WHY SPACE-TO-DEPTH + NF4 WINS</text>`;
-        s += `<text x="686" y="356" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• 9.34M params in 5.66 MB (2× capacity in same RAM).</text>`;
-        s += `<text x="686" y="371" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• Native 64×64 RF ODE: zero SR blur, zero 2×2 grid.</text>`;
-        s += `<text x="686" y="386" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• Guidance Interval [0.15, 0.85] stops CFG oversat.</text>`;
-        s += `<text x="686" y="402" fill="#B45309" font-size="7.6" font-weight="600" font-family="IBM Plex Mono, monospace">v20: P(Persian) 89.6% · Aligned FID64 145.5</text>`;
+        s += `<text x="686" y="339" fill="#78350F" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">PARADIGM 1 · PIXEL RECTIFIED FLOW</text>`;
+        s += `<text x="686" y="356" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• 9.34M params in 5.66 MB (2× capacity in 8 MB).</text>`;
+        s += `<text x="686" y="371" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• v23: 8-step distilled RF (0.42s C, 3.27s WASM).</text>`;
+        s += `<text x="686" y="386" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• Healthy spread: 13.9–20.3% ResNet18 Diversity.</text>`;
+        s += `<text x="686" y="402" fill="#B45309" font-size="7.6" font-weight="600" font-family="IBM Plex Mono, monospace">v23: Aligned FID64 143.4 · Sim 90.2% · Div 13.9%</text>`;
         return s;
       }
     },
@@ -1339,14 +1349,14 @@
       title: 'v24 — 11-Block Latent RF DiT (16×16×4, N=64) + 375 KB f=4 GAN-VAE Pyramid',
       summary: '5.3 MB PERSIAN.BIN v4 · 11 DiT Blocks (d=192, 3H, MLP=768) + AdaLN-Single + 375 KB f=4 GAN-VAE Decoder',
       nodes: {
-        z:      { title: 'Latent Noise Tensor z_t (16×16×4)', shape: '16×16×4 (1,024 ints)', prec: 'Q4.11 INT16', ops: '16× fewer spatial pixels than 64×64×3! Fast RF ODE in compact 4-channel VAE latent space', buf: 'z_buf (4 KB)' },
-        patch:  { title: '2×2 Patchify + Sinusoidal PosEmb', shape: '16×16×4 → 64×16 → 64×192', prec: 'INT16 Boundary (fmt=1)', ops: 'PixelUnshuffle 2×2 turns 16×16×4 into N=64 tokens × 16ch, linear-projected to d=192 + pos_emb_q11', buf: 'tok_a (24 KB)' },
-        adaln:  { title: 'AdaLN-Single Global Conditioning Rail', shape: 't_sin(64)→MLP(192)+class → 6×192', prec: 'INT8 MLP · Q4.11', ops: 'PixArt-style shared AdaLN-Single computes global (β₁,γ₁,α₁,β₂,γ₂,α₂) once per step + tiny per-block bias', buf: 'adaln_buf (2.3 KB)' },
+        z:      { title: 'Latent Noise Tensor z_t (16×16×4)', shape: '16×16×4 (1,024 ints)', prec: 'Q4.11 INT16', ops: '16× fewer spatial positions than 64×64×3. Runs RF ODE in bounded 4-channel VAE latent space.', buf: 'z_buf (4 KB)' },
+        patch:  { title: '2×2 Patchify + Sinusoidal PosEmb', shape: '16×16×4 → 64×16 → 64×192', prec: 'INT16 Boundary (fmt=1)', ops: 'PixelUnshuffle 2×2 turns 16×16×4 into N=64 tokens × 16ch, projected to d=192 + pos_emb_q11.', buf: 'tok_a (24 KB)' },
+        adaln:  { title: 'AdaLN-Single Global Conditioning Rail', shape: 't_sin(64)→MLP(192)+class → 6×192', prec: 'INT8 MLP · Q4.11', ops: 'PixArt-style shared AdaLN-Single computes global (β₁,γ₁,α₁,β₂,γ₂,α₂) once per step + per-block bias.', buf: 'adaln_buf (2.3 KB)' },
         dit:    { title: '11× Isometric DiT Transformer Blocks', shape: 'N=64 tokens, d=192, 3H, MLP=768', prec: 'INT8 / NF4 · GELU LUT', ops: 'Each block: RMSNorm(isqrt64) → AdaLN → 3-Head MHSA (3×64) → ×α₁ ⊕ → RMSNorm → AdaLN → GELU(513-LUT) MLP → ×α₂ ⊕', buf: 'tok_a / tok_b (48 KB)' },
-        unp:    { title: 'Final AdaLN + Unpatchify + RF Heun ODE', shape: '64×192 → 64×16 → 16×16×4', prec: 'INT16 Boundary (fmt=1)', ops: 'Final RMSNorm + 2·d AdaLN + INT16 projection → velocity v_θ(z_t, t) → Heun ODE step in latent space', buf: 'z_buf / v_buf (12 KB)' },
+        unp:    { title: 'Final AdaLN + Unpatchify + RF Heun ODE', shape: '64×192 → 64×16 → 16×16×4', prec: 'INT16 Boundary (fmt=1)', ops: 'Final RMSNorm + 2·d AdaLN + INT16 projection → velocity v_θ(z_t, t) → Heun ODE step in latent space.', buf: 'z_buf / v_buf (12 KB)' },
         vae16:  { title: 'f=4 GAN-VAE Stage 1 (16×16)', shape: '16×16×4 → 16×16×112', prec: 'INT16 In + INT8 Res', ops: 'dec_in (INT16) + 2× VAEResBlock (GroupNorm + SiLU LUT + Conv3×3) @ 16×16', buf: 'g_pool (375 KB)' },
         vae32:  { title: 'f=4 GAN-VAE Stage 2 (32×32)', shape: '16²×112 → Bilinear 2× → 32²×64', prec: 'INT8 Conv · Q4.11', ops: 'Pure-integer Bilinear 2× upsampling + 2× VAEResBlock (112→64ch)', buf: 'g_pool (reused)' },
-        vae64:  { title: 'f=4 GAN-VAE Stage 3 (64×64 RGB)', shape: '32²×64 → Bilinear 2× → 64²×32 → 3', prec: 'INT8 + INT16 Out', ops: 'Bilinear 2× + VAEResBlocks (64→32) + OutGN + SiLU + INT16 OutConv → crisp 64×64 RGB cat!', buf: 'g_pool (375 KB peak)' },
+        vae64:  { title: 'f=4 GAN-VAE Stage 3 (64×64 RGB)', shape: '32²×64 → Bilinear 2× → 64²×32 → 3', prec: 'INT8 + INT16 Out', ops: 'Bilinear 2× + VAEResBlocks (64→32) + OutGN + SiLU + INT16 OutConv → 64×64 RGB.', buf: 'g_pool (375 KB peak)' },
         esr128: { title: 'Optional 128×128 Strip Upscaler', shape: '64×64×3 → 128×128×3', prec: 'INT8 (flags_v4 & 1)', ops: '5-layer LateESRGAN128 PixelShuffle 2× strip decoder reusing g_pool', buf: 'g_pool (reused)' },
         blk:    { title: 'ZOOM: DiT Transformer Block (v4)', shape: 'N=64 × d=192 (3H MHSA + 4× MLP)', prec: 'RMSNorm + GELU 513-LUT', ops: 'Zero floating point: exact isqrt64 RMSNorm, EXP_LUT 3H softmax, 513-entry linear-interp GELU LUT', buf: 'tok_a ↔ tok_b (24 KB)' }
       },
@@ -1395,7 +1405,7 @@
         s += `</g>`;
         s += arrow(190, 178, 224, 178, uid);
 
-        // 11x Stacked Isometric DiT Transformer Blocks!
+        // 11x Stacked Isometric DiT Transformer Blocks
         s += `<g class="arx-node" data-nid="dit">`;
         const stackOffsets = [24, 16, 8, 0];
         stackOffsets.forEach((off, idx) => {
@@ -1421,7 +1431,7 @@
         s += `<rect x="192" y="272" width="144" height="14" rx="2" fill="#FFFFFF" opacity="0.94"/>`;
         s += `<text x="264" y="282" text-anchor="middle" fill="#6D28D9" font-size="7.6" font-weight="700" font-family="IBM Plex Mono, monospace">Latent RF Loop: z ← z − Δt·v_θ</text>`;
 
-        // Handoff to Stage 2: f=4 GAN-VAE Isometric Expanding Pyramid!
+        // Handoff to Stage 2: f=4 GAN-VAE Isometric Expanding Pyramid
         s += arrow(504, 178, 574, 178, uid, '#047857', `arx-arr-gan-${uid}`);
 
         s += isoSlab({ id: 'vae16', cx: 604, cy: 178, w: 36, h: 48, pal: 'gan', topLbl: '16×16', botLbl: 'VAE L1', botSub: '4→112ch', badge: '2×' });
@@ -1450,11 +1460,240 @@
 
         // Latent Paradigm Card
         s += `<rect x="672" y="320" width="292" height="94" rx="4" fill="#F5F3FF" stroke="#A78BFA" stroke-width="1.15"/>`;
-        s += `<text x="686" y="339" fill="#4C1D95" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">WHY LATENT DiT + f=4 VAE ON 386?</text>`;
-        s += `<text x="686" y="356" fill="#2E1065" font-size="8" font-family="IBM Plex Sans, sans-serif">• N=64 tokens → tiny 64×64 attention matrix per block!</text>`;
-        s += `<text x="686" y="371" fill="#2E1065" font-size="8" font-family="IBM Plex Sans, sans-serif">• Every token attends globally across 11 layers (no U-Net skips).</text>`;
-        s += `<text x="686" y="386" fill="#2E1065" font-size="8" font-family="IBM Plex Sans, sans-serif">• 375 KB f=4 GAN-VAE decodes 16×16×4 → 64×64×3 once.</text>`;
-        s += `<text x="686" y="402" fill="#6D28D9" font-size="7.6" font-weight="600" font-family="IBM Plex Mono, monospace">First Latent Diffusion Transformer on an Intel 80386!</text>`;
+        s += `<text x="686" y="339" fill="#4C1D95" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">PARADIGM 2 · LATENT DiT + f=4 VAE</text>`;
+        s += `<text x="686" y="356" fill="#2E1065" font-size="8" font-family="IBM Plex Sans, sans-serif">• N=64 tokens → 64×64 attention matrix per block.</text>`;
+        s += `<text x="686" y="371" fill="#2E1065" font-size="8" font-family="IBM Plex Sans, sans-serif">• Quant parity: +3.2 FID vs FP32 (5.73 MB INT8).</text>`;
+        s += `<text x="686" y="386" fill="#2E1065" font-size="8" font-family="IBM Plex Sans, sans-serif">• Needs more data than 2.2K cats (FID64 434.1).</text>`;
+        s += `<text x="686" y="402" fill="#6D28D9" font-size="7.6" font-weight="600" font-family="IBM Plex Mono, monospace">v24: FID64 434.1 · Sim 68.7% · Div 17.0%</text>`;
+        return s;
+      }
+    },
+
+    /* -----------------------------------------------------------------------
+     * 7. v26 — Single-Pass 128×128 Pure-Integer R3GAN / StyleGAN (version=5)
+     * ----------------------------------------------------------------------- */
+    v26: {
+      fam: 'v26',
+      figNum: 'FIG. 2G',
+      title: 'v26 — Single-Pass 128×128 Pure-Integer R3GAN / StyleGAN (PERSIAN.BIN v5)',
+      summary: '9.54M params · 6.00 MB BIN (version=5) · ~6.80 MB RAM · 1 forward pass (0.17s C / 0.95s WASM) · Sim 93.4%, Diversity 0.07%',
+      nodes: {
+        map:    { title: 'Mapping Network (z=128 → w=256)', shape: 'z(128) + class_emb → 4× FC → w_silu(256)', prec: 'INT8 FC · Q4.11 SiLU', ops: 'Irwin-Hall Gaussian z + 8-class coat embedding through 4-layer mapping MLP + w_avg truncation (ψ) + SiLU LUT.', buf: 'w_cur / w_silu (1 KB)' },
+        rail:   { title: 'Style Modulation Rail w_silu → AdaProj', shape: 'w_silu(256) → 2·C [shift, scale]', prec: 'INT8 1×1 · Q4.11', ops: 'Injects per-block (1+scale)·ChRMSNorm(h)+shift into all 11 StyleResBlocks across stages 4²..128².', buf: 'Stack (1.2 KB)' },
+        s4:     { title: 'Stage 0 — Learned 4×4 Constant + 2× StyleRes', shape: '4×4×320 (2× NF4 blocks)', prec: 'NF4-blk36 (4.22 bpp)', ops: 'Starts from learned const_4x4_q11 tensor (320×16 int16) + 2× Channel-RMSNorm StyleResBlocks.', buf: 'WorkV5.pool (10 KB)' },
+        s8:     { title: 'Stage 1 — 8×8 Synthesis (up_proj + Bilinear 2×)', shape: '4²×320 → 1×1→256 → ↑2B → 8²×256', prec: 'NF4-blk36 (4.22 bpp)', ops: '1×1 up_proj before Bilinear 2× cuts upsample MACs 4×; followed by 2× NF4 StyleResBlocks.', buf: 'WorkV5.pool (32 KB)' },
+        s16:    { title: 'Stage 2 — 16×16 Synthesis (2× StyleRes)', shape: '8²×256 → 1×1→192 → ↑2B → 16²×192', prec: 'NF4-blk36 (4.22 bpp)', ops: 'Last NF4 stage (s≤2); establishes global Persian eye, nose, and ear layout in one forward pass.', buf: 'WorkV5.pool (96 KB)' },
+        s32:    { title: 'Stage 3 — 32×32 Synthesis (2× INT8 StyleRes)', shape: '16²×192 → 1×1→128 → ↑2B → 32²×128', prec: 'INT8 Conv · Q4.11', ops: 'Full-frame INT8 StyleResBlocks (256 KB tensor fits directly inside the 1,024 KB pool).', buf: 'WorkV5.pool (256 KB)' },
+        s64:    { title: 'Stage 4 — Overlap Strip-Tiled 64×64 (2× StyleRes)', shape: '32²×128 → 1×1→64 → Strip ↑2B → 64²×64', prec: 'INT8 · Halo=4 strips', ops: 'Per-pixel Channel-RMSNorm has zero cross-pixel statistics, so horizontal strips with halo=4 match full-frame bit-for-bit inside 1,024 KB.', buf: 'WorkV5.pool (512 KB dst)' },
+        s128:   { title: 'Stage 5 — Overlap Strip-Tiled 128×128 + INT16 to_rgb', shape: '64²×64 → 1×1→32 → Strip ↑2B → 128²×3', prec: 'INT8 + INT16 to_rgb', ops: '1× StyleResBlock (halo=3) + out_norm + SiLU + INT16 Conv3×3 to_rgb streamed strip-by-strip to final 128×128 RGB.', buf: 'WorkV5.pool (1,024 KB cap)' },
+        blk:    { title: 'StyleResBlockV5 (persian_v5.h)', shape: 'C → C (Channel-RMSNorm + Ada)', prec: 'NF4 (s≤2) / INT8 (s≥3)', ops: 'ChRMSNorm(isqrt64) → SiLU → Conv3×3 → ChRMSNorm → (1+scale)·h+shift → SiLU → Conv3×3 ⊕ x.', buf: 'w_tmp (12 KB unpack)' }
+      },
+      render: (uid) => {
+        let s = svgDefs(uid);
+        s += `<rect width="980" height="430" fill="#FFFFFF"/>`;
+        s += `<text x="18" y="20" fill="#0F172A" font-size="9.6" font-weight="700" font-family="IBM Plex Mono, monospace">FIG. 2G · v26 SINGLE-PASS 128×128 R3GAN / STYLEGAN (9.54M · PERSIAN.BIN v5)</text>`;
+        s += precisionLegend([
+          { pal: 'cond', lbl: 'Mapping w' },
+          { pal: 'nf4', lbl: 'NF4 (4–16²)' },
+          { pal: 'int8', lbl: 'INT8 (32–128²)' },
+          { pal: 'gan', lbl: 'Strip-Tiled' },
+          { pal: 'int16', lbl: 'INT16 RGB' }
+        ]);
+
+        // Top Style Modulation Rail (z -> Mapping MLP -> w_silu)
+        s += condRail({
+          id: 'rail', pillX: 18, pillW: 214, y: 49, railEndX: 840,
+          label: 'w_silu (256-d) → AdaProj(shift, scale)',
+          drops: [{ x: 256, yEnd: 158 }, { x: 362, yEnd: 146 }, { x: 472, yEnd: 132 }, { x: 582, yEnd: 118 }, { x: 706, yEnd: 102 }, { x: 830, yEnd: 88 }]
+        }, uid);
+
+        // Mapping Network box (left)
+        s += `<g class="arx-node" data-nid="map">`;
+        s += `<rect class="arx-shape" x="20" y="96" width="146" height="106" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.3"/>`;
+        s += `<text x="93" y="116" text-anchor="middle" fill="#7C2D12" font-size="9.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">Mapping MLP (4×)</text>`;
+        s += `<text x="93" y="132" text-anchor="middle" fill="#C2410C" font-size="7.8" font-family="IBM Plex Mono, monospace">z(128) + coat[0..7]</text>`;
+        s += `<text x="93" y="147" text-anchor="middle" fill="#9A3412" font-size="7.6" font-family="IBM Plex Mono, monospace">4× INT8 FC → w(256)</text>`;
+        s += `<text x="93" y="162" text-anchor="middle" fill="#9A3412" font-size="7.6" font-family="IBM Plex Mono, monospace">lerp(w_avg, w, ψ)</text>`;
+        s += `<text x="93" y="177" text-anchor="middle" fill="#7C2D12" font-size="7.5" font-weight="700" font-family="IBM Plex Mono, monospace">→ SiLU → w_silu</text>`;
+        s += `<text x="93" y="193" text-anchor="middle" fill="#64748B" font-size="7.2" font-family="IBM Plex Mono, monospace">1 pass · 0 ODE loops</text>`;
+        s += `</g>`;
+        // Up arrow from Mapping MLP into style rail
+        s += `<line x1="93" y1="96" x2="93" y2="62" stroke="#C2410C" stroke-width="1.3" marker-end="url(#arx-arr-cond-${uid})"/>`;
+
+        // Strip-tiling zone container around 64² and 128²
+        s += `<rect x="652" y="66" width="244" height="236" rx="4" fill="#F5FDF9" stroke="#047857" stroke-width="1.2" stroke-dasharray="4,3"/>`;
+        s += `<text x="774" y="81" text-anchor="middle" fill="#047857" font-size="7.6" font-weight="700" font-family="IBM Plex Mono, monospace">OVERLAP STRIP-TILED (≤ 1,024 KB POOL)</text>`;
+
+        // Progressive Synthesis Pyramid: 4 -> 8 -> 16 -> 32 -> 64 -> 128 -> RGB
+        s += isoSlab({ id: 's4', cx: 256, cy: 196, w: 36, h: 30, pal: 'nf4', topLbl: '4×4', botLbl: 'Const + 2×', botSub: '320ch · NF4', badge: '2×' });
+        s += trapezoidOp({ id: 's8', cx: 310, cy: 192, w: 20, hLeft: 26, hRight: 38, pal: 'nf4', glyph: '↑2' });
+        s += isoSlab({ id: 's8', cx: 362, cy: 190, w: 32, h: 42, pal: 'nf4', topLbl: '8×8', botLbl: 'Stage 1', botSub: '256ch · NF4', badge: '2×' });
+        s += trapezoidOp({ id: 's16', cx: 416, cy: 186, w: 20, hLeft: 38, hRight: 52, pal: 'nf4', glyph: '↑2' });
+        s += isoSlab({ id: 's16', cx: 472, cy: 184, w: 28, h: 56, pal: 'nf4', topLbl: '16×16', botLbl: 'Stage 2', botSub: '192ch · NF4', badge: '2×' });
+        s += trapezoidOp({ id: 's32', cx: 526, cy: 180, w: 20, hLeft: 52, hRight: 68, pal: 'int8', glyph: '↑2' });
+        s += isoSlab({ id: 's32', cx: 582, cy: 178, w: 26, h: 72, pal: 'int8', topLbl: '32×32', botLbl: 'Stage 3', botSub: '128ch · INT8', badge: '2×' });
+
+        s += arrow(608, 178, 668, 178, uid, '#047857', `arx-arr-gan-${uid}`);
+        s += isoSlab({ id: 's64', cx: 706, cy: 178, w: 24, h: 90, pal: 'gan', topLbl: '64×64', botLbl: 'Strip 64²', botSub: '64ch · halo=4', badge: '2×' });
+        s += trapezoidOp({ id: 's128', cx: 766, cy: 178, w: 22, hLeft: 80, hRight: 106, pal: 'gan', glyph: '↑2S' });
+        s += isoSlab({ id: 's128', cx: 830, cy: 178, w: 22, h: 112, pal: 'gan', topLbl: '128×128', botLbl: 'Strip 128²', botSub: '32ch · halo=3', badge: '1×' });
+
+        s += arrow(856, 178, 906, 178, uid);
+        s += isoSlab({ id: 's128', cx: 936, cy: 178, w: 14, h: 118, pal: 'int16', topLbl: '128²', botLbl: 'to_rgb', botSub: 'INT16 · 1×' });
+
+        // Micro-block inset
+        s += microBlockInset({
+          id: 'blk', x: 20, y: 318, w: 632, h: 96, hasResidual: true,
+          title: 'ZOOM: StyleResBlockV5 (ZERO CROSS-PIXEL NORM → EXACT STRIP TILING)', titleW: 368,
+          steps: [
+            { t: 'Ch-RMSNorm', s: 'per-pixel √', pal: 'int16' },
+            { t: 'SiLU LUT', s: '513-pt Q4.11', pal: 'int16' },
+            { t: 'Conv 3×3', s: 'NF4 / INT8', pal: 'nf4' },
+            { t: 'Ch-RMSNorm', s: 'per-pixel √', pal: 'int16' },
+            { t: 'Ada(w_silu)', s: '(1+s)·h+b', pal: 'cond' },
+            { t: 'SiLU+Conv3', s: 'NF4 / INT8', pal: 'nf4' }
+          ],
+          footnote: '1×1 up_proj before Bilinear 2× halves channel count early · PyTorch QAT vs C RMSE = 0.50/255'
+        }, uid);
+
+        // Paradigm 3 summary + mode collapse diagnostic card
+        s += `<rect x="668" y="318" width="296" height="96" rx="4" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.15"/>`;
+        s += `<text x="682" y="337" fill="#78350F" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">PARADIGM 3 · 1-PASS GAN &amp; COLLAPSE</text>`;
+        s += `<text x="682" y="354" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• Fastest 128² model: 0.17s native C / 0.95s WASM.</text>`;
+        s += `<text x="682" y="369" fill="#451A03" font-size="8" font-family="IBM Plex Sans, sans-serif">• Sharpest 128² fur (lap=0.0154, 2×2=1.028).</text>`;
+        s += `<text x="682" y="384" fill="#9A3412" font-size="8" font-weight="600" font-family="IBM Plex Sans, sans-serif">• Mode collapsed: 93.4% Sim but 0.07% Diversity.</text>`;
+        s += `<text x="682" y="401" fill="#B45309" font-size="7.5" font-weight="600" font-family="IBM Plex Mono, monospace">v26: Aligned FID64 273.6 · Sim 93.4% · Div 0.07%</text>`;
+        return s;
+      }
+    },
+
+    /* -----------------------------------------------------------------------
+     * 8. v27 — 16×16 MaskGIT Transformer + f=8 VQGAN 128×128 (version=6)
+     * ----------------------------------------------------------------------- */
+    v27: {
+      fam: 'v27',
+      figNum: 'FIG. 2H',
+      title: 'v27 — 16×16 MaskGIT Transformer + f=8 VQGAN 128×128 (PERSIAN.BIN v6)',
+      summary: '5.19M params · 5.42 MB BIN (version=6) · ~6.44 MB RAM · 8 parallel unmask rounds · 512/512 VQ codes · 1.35s native C',
+      nodes: {
+        grid:   { title: '16×16 Discrete Token Canvas (N=256)', shape: '256 × [MASK] → code IDs ∈ [0..511]', prec: 'INT16 Q4.11 emb', ops: 'Starts with 256 [MASK] tokens (ID=512). Each position sums tok_emb[id] + pos_emb[n] + class_emb[coat].', buf: 'WorkV6.tokens (1 KB)' },
+        tf:     { title: '10× Bidirectional MaskGIT Transformer Blocks', shape: 'N=256 tokens · d=192 · 3H · MLP=768', prec: 'INT8 Conv1×1 · GELU LUT', ops: 'Pre-RMSNorm(isqrt64) → 3-Head MHSA (256×256 via EXP_LUT) → ⊕ → Pre-RMSNorm → GELU(513-LUT) MLP → ⊕.', buf: 'WorkV6.pool (96 KB tok)' },
+        unmask: { title: 'LM Head + Cosine Parallel Unmasking (8 Rounds)', shape: '256×192 → 256×512 logits → Top-k', prec: 'INT8 LM Head · EXP_LUT', ops: 'Scores all 512 VQ codes with CFG, samples via EXP_LUT top-k, and locks the most confident tokens per cosine schedule.', buf: 'WorkV6.pool (256 KB logits)' },
+        cb:     { title: 'EMA Vector Quantizer Codebook Lookup', shape: '512 codes × 32-d (512/512 active)', prec: 'Q4.11 INT16 LUT (32 KB)', ops: 'Replaces each discrete 16×16 token ID with its 32-channel Q4.11 embedding vector (dead-code revival ensured 100% usage).', buf: 'PERSIAN.BIN ROM' },
+        vq16:   { title: 'f=8 VQGAN Stage 1–3 (16² → 32² → 64²)', shape: '32 → 128 (16²) → 64 (32²) → 32 (64²)', prec: 'INT8 RMSResBlockV6', ops: 'Channel-RMSNorm + SiLU + Conv3×3 residual blocks with pure-integer Bilinear 2× upsampling.', buf: 'WorkV6.pool (512 KB)' },
+        vq128:  { title: 'f=8 VQGAN Strip-Tiled 128×128 Output', shape: '64²×32 → Strip ↑2B → 128²×32 → 3 RGB', prec: 'INT8 + INT16 dec_out', ops: 'Halo=3 horizontal strips (≤16 rows/strip) decode 128×128 RGB inside the 1,024 KB static pool with zero seam error (2×2=0.979).', buf: 'WorkV6.pool (1,024 KB cap)' },
+        blk:    { title: 'MaskBlockV6 (persian_v6.h)', shape: 'N=256 × d=192 (3H MHSA + 4× MLP)', prec: 'INT8 · isqrt64 · LUTs', ops: 'All 10 blocks are pure INT8 1×1 projections with exact integer RMSNorm, EXP_LUT softmax, and 513-entry GELU LUT.', buf: 'tok_a ↔ tok_b (96 KB)' }
+      },
+      render: (uid) => {
+        let s = svgDefs(uid);
+        s += `<rect width="980" height="430" fill="#FFFFFF"/>`;
+        s += `<text x="18" y="20" fill="#0F172A" font-size="9.5" font-weight="700" font-family="IBM Plex Mono, monospace">FIG. 2H · v27 MASKGIT 16×16 TRANSFORMER + f=8 VQGAN 128×128 (5.19M · PERSIAN.BIN v6)</text>`;
+        s += precisionLegend([
+          { pal: 'cond', lbl: 'Discrete IDs' },
+          { pal: 'attn', lbl: '10× MaskGIT' },
+          { pal: 'int16', lbl: '512 Codebook' },
+          { pal: 'gan', lbl: 'f=8 VQGAN' }
+        ]);
+
+        // Stage containers
+        s += `<rect x="16" y="34" width="516" height="270" rx="4" fill="#FAF8FF" stroke="#C4B5FD" stroke-width="1.15" stroke-dasharray="4,3"/>`;
+        s += `<text x="26" y="49" fill="#4C1D95" font-size="8.3" font-weight="700" font-family="IBM Plex Mono, monospace">STAGE 1 · 10-BLOCK MASKGIT TRANSFORMER (N=256 · 8 UNMASK ROUNDS)</text>`;
+
+        s += `<rect x="546" y="34" width="418" height="270" rx="4" fill="#F5FDF9" stroke="#6EE7B7" stroke-width="1.15" stroke-dasharray="4,3"/>`;
+        s += `<text x="556" y="49" fill="#047857" font-size="8.3" font-weight="700" font-family="IBM Plex Mono, monospace">STAGE 2 · 564 KB f=8 VQGAN DECODER (16² → 128² · 1 PASS)</text>`;
+
+        // 16x16 Token Grid (partially unmasked visual)
+        s += `<g class="arx-node" data-nid="grid">`;
+        s += `<rect class="arx-shape" x="30" y="94" width="96" height="96" rx="4" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.3"/>`;
+        const unmaskedCells = new Set([0, 3, 5, 6, 9, 10, 12, 15]);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const on = unmaskedCells.has(r * 4 + c);
+            s += `<rect x="${38 + c * 20.5}" y="${102 + r * 20.5}" width="17" height="17" rx="1.5" fill="${on ? '#FDBA74' : '#E2E8F0'}" stroke="${on ? '#C2410C' : '#94A3B8'}" stroke-width="0.8"/>`;
+            s += `<text x="${46.5 + c * 20.5}" y="${113.5 + r * 20.5}" text-anchor="middle" fill="${on ? '#7C2D12' : '#64748B'}" font-size="6.2" font-weight="700" font-family="IBM Plex Mono, monospace">${on ? 'ID' : '[M]'}</text>`;
+          }
+        }
+        s += `<text x="78" y="84" text-anchor="middle" fill="#0F172A" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">16×16 Tokens</text>`;
+        s += `<text x="78" y="205" text-anchor="middle" fill="#7C2D12" font-size="8" font-weight="700" font-family="IBM Plex Sans, sans-serif">256 × [MASK]</text>`;
+        s += `<text x="78" y="217" text-anchor="middle" fill="#64748B" font-size="7.3" font-family="IBM Plex Mono, monospace">+ pos + coat emb</text>`;
+        s += `</g>`;
+
+        s += arrow(128, 142, 162, 142, uid);
+
+        // 10x Stacked MaskGIT Transformer Blocks
+        s += `<g class="arx-node" data-nid="tf">`;
+        [24, 16, 8, 0].forEach((off, idx) => {
+          const isFront = idx === 3;
+          const bx = 170 + off, by = 104 - off * 0.65;
+          s += `<rect class="arx-shape" x="${bx}" y="${by}" width="156" height="96" rx="4" fill="${isFront ? '#EDE9FE' : (idx === 2 ? '#DDD6FE' : '#C4B5FD')}" stroke="#6D28D9" stroke-width="${isFront ? 1.5 : 1}"/>`;
+        });
+        s += `<text x="248" y="124" text-anchor="middle" fill="#4C1D95" font-size="10.2" font-weight="700" font-family="IBM Plex Sans, sans-serif">10× MaskGIT Blocks</text>`;
+        s += `<rect x="184" y="132" width="128" height="22" rx="3" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1"/>`;
+        s += `<text x="248" y="146" text-anchor="middle" fill="#5B21B6" font-size="8" font-weight="700" font-family="IBM Plex Mono, monospace">3H MHSA (N=256 · d=192)</text>`;
+        s += `<rect x="184" y="160" width="128" height="22" rx="3" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1"/>`;
+        s += `<text x="248" y="174" text-anchor="middle" fill="#5B21B6" font-size="8" font-weight="700" font-family="IBM Plex Mono, monospace">GELU MLP (192→768)</text>`;
+        s += `<text x="248" y="194" text-anchor="middle" fill="#6D28D9" font-size="7.4" font-family="IBM Plex Mono, monospace">Pre-RMSNorm · INT8 1×1</text>`;
+        s += `</g>`;
+
+        s += arrow(352, 146, 384, 146, uid);
+
+        // LM Head + Cosine Unmask sampler
+        s += `<g class="arx-node" data-nid="unmask">`;
+        s += `<rect class="arx-shape" x="388" y="102" width="126" height="90" rx="4" fill="#EDE9FE" stroke="#6D28D9" stroke-width="1.3"/>`;
+        s += `<text x="451" y="122" text-anchor="middle" fill="#4C1D95" font-size="9" font-weight="700" font-family="IBM Plex Sans, sans-serif">LM Head + Unmask</text>`;
+        s += `<text x="451" y="138" text-anchor="middle" fill="#5B21B6" font-size="7.8" font-family="IBM Plex Mono, monospace">192 → 512 logits</text>`;
+        s += `<text x="451" y="152" text-anchor="middle" fill="#5B21B6" font-size="7.8" font-family="IBM Plex Mono, monospace">CFG + EXP_LUT top-k</text>`;
+        s += `<text x="451" y="166" text-anchor="middle" fill="#6D28D9" font-size="7.5" font-family="IBM Plex Mono, monospace">Cosine schedule:</text>`;
+        s += `<text x="451" y="180" text-anchor="middle" fill="#4C1D95" font-size="7.5" font-weight="700" font-family="IBM Plex Mono, monospace">lock top-conf tokens</text>`;
+        s += `</g>`;
+
+        // Feedback loop: 8 cosine unmasking rounds
+        s += `<path d="M 451,196 C 451,274 78,274 78,226" fill="none" stroke="#6D28D9" stroke-width="1.25" stroke-dasharray="4,3" marker-end="url(#arx-arr-${uid})"/>`;
+        s += `<rect x="176" y="254" width="184" height="14" rx="2" fill="#FFFFFF" opacity="0.95"/>`;
+        s += `<text x="268" y="264" text-anchor="middle" fill="#6D28D9" font-size="7.6" font-weight="700" font-family="IBM Plex Mono, monospace">8 Parallel Cosine Unmask Rounds (256)</text>`;
+
+        // Handoff to Stage 2: Codebook LUT -> f=8 VQGAN Pyramid
+        s += arrow(514, 146, 560, 146, uid, '#047857', `arx-arr-gan-${uid}`);
+
+        s += `<g class="arx-node" data-nid="cb">`;
+        s += `<rect class="arx-shape" x="564" y="114" width="62" height="66" rx="3" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.25"/>`;
+        s += `<text x="595" y="136" text-anchor="middle" fill="#1E3A8A" font-size="8.4" font-weight="700" font-family="IBM Plex Sans, sans-serif">Codebook</text>`;
+        s += `<text x="595" y="150" text-anchor="middle" fill="#1D4ED8" font-size="7.6" font-family="IBM Plex Mono, monospace">512 × 32d</text>`;
+        s += `<text x="595" y="164" text-anchor="middle" fill="#3B82F6" font-size="7.2" font-family="IBM Plex Mono, monospace">512/512</text>`;
+        s += `<text x="595" y="194" text-anchor="middle" fill="#1E3A8A" font-size="7.4" font-family="IBM Plex Mono, monospace">Q4.11 LUT</text>`;
+        s += `</g>`;
+
+        s += arrow(626, 146, 650, 146, uid, '#047857', `arx-arr-gan-${uid}`);
+        s += isoSlab({ id: 'vq16', cx: 672, cy: 148, w: 26, h: 44, pal: 'gan', topLbl: '16²', botLbl: 'VQ L0', botSub: '128ch' });
+        s += trapezoidOp({ id: 'vq16', cx: 716, cy: 148, w: 20, hLeft: 40, hRight: 58, pal: 'gan', glyph: '↑2' });
+        s += isoSlab({ id: 'vq16', cx: 754, cy: 148, w: 24, h: 64, pal: 'gan', topLbl: '32²', botLbl: 'VQ L1', botSub: '64ch' });
+        s += trapezoidOp({ id: 'vq16', cx: 794, cy: 148, w: 20, hLeft: 58, hRight: 78, pal: 'gan', glyph: '↑2' });
+        s += isoSlab({ id: 'vq16', cx: 830, cy: 148, w: 20, h: 84, pal: 'gan', topLbl: '64²', botLbl: 'VQ L2', botSub: '32ch' });
+        s += trapezoidOp({ id: 'vq128', cx: 870, cy: 148, w: 20, hLeft: 78, hRight: 102, pal: 'gan', glyph: '↑S' });
+        s += isoSlab({ id: 'vq128', cx: 916, cy: 148, w: 20, h: 112, pal: 'int16', topLbl: '128²', botLbl: 'Strip Out', botSub: '32→3 RGB', badge: 'h=3' });
+
+        // Micro-block inset
+        s += microBlockInset({
+          id: 'blk', x: 20, y: 318, w: 632, h: 96, hasResidual: true,
+          title: 'ZOOM: MaskBlockV6 + f=8 VQGAN STRIP DECODER (persian_v6.h)', titleW: 344,
+          steps: [
+            { t: 'RMSNorm', s: 'isqrt64', pal: 'int16' },
+            { t: '3H MHSA', s: '256t·EXP_LUT', pal: 'attn' },
+            { t: '⊕ Skip', s: 'Q4.11', pal: 'int16' },
+            { t: 'RMSNorm', s: 'isqrt64', pal: 'int16' },
+            { t: 'GELU MLP', s: '192→768→192', pal: 'attn' },
+            { t: 'VQ Strip', s: 'halo=3 128²', pal: 'gan' }
+          ],
+          footnote: 'No continuous noise ODE · Discrete token unmasking + 564 KB Channel-RMSNorm VQGAN decoder'
+        }, uid);
+
+        // Paradigm 4 summary card
+        s += `<rect x="668" y="318" width="296" height="96" rx="4" fill="#F5FDF9" stroke="#10B981" stroke-width="1.15"/>`;
+        s += `<text x="682" y="337" fill="#064E3B" font-size="8.4" font-weight="700" font-family="IBM Plex Mono, monospace">PARADIGM 4 · DISCRETE MASKGIT + VQGAN</text>`;
+        s += `<text x="682" y="354" fill="#065F46" font-size="8" font-family="IBM Plex Sans, sans-serif">• All 512/512 VQ codes active; zero 2×2 grid (0.979).</text>`;
+        s += `<text x="682" y="369" fill="#065F46" font-size="8" font-family="IBM Plex Sans, sans-serif">• 8 unmask passes in 1.35s C (5.42 MB INT8).</text>`;
+        s += `<text x="682" y="384" fill="#065F46" font-size="8" font-family="IBM Plex Sans, sans-serif">• Avoids GAN collapse (Div 5.1–6.0% vs v26 0.07%).</text>`;
+        s += `<text x="682" y="401" fill="#047857" font-size="7.5" font-weight="600" font-family="IBM Plex Mono, monospace">v27: Aligned FID64 194.8 · Sim 92.3% · Div 5.1%</text>`;
         return s;
       }
     }
@@ -1469,8 +1708,10 @@
     if (n <= 5) return 'v2';
     if (n <= 11) return 'v6';
     if (n <= 19) return 'v12';
-    if (n <= 23) return 'v20';
-    return 'v24';
+    if (n === 24) return 'v24';
+    if (n === 26) return 'v26';
+    if (n >= 27) return 'v27';
+    return 'v20';
   }
 
   function renderArchFigure(svgEl, captionEl, summaryEl, fam) {
@@ -1478,7 +1719,8 @@
     if (summaryEl) summaryEl.textContent = fig.summary;
     if (!svgEl) return;
 
-    svgEl.setAttribute('viewBox', fam === 'v20' || fam === 'v24' ? '0 0 980 430' : (fam === 'v12' ? '0 0 980 425' : '0 0 980 420'));
+    const tall = fam === 'v20' || fam === 'v24' || fam === 'v26' || fam === 'v27';
+    svgEl.setAttribute('viewBox', tall ? '0 0 980 430' : (fam === 'v12' ? '0 0 980 425' : '0 0 980 420'));
     svgEl.innerHTML = fig.render(fam);
 
     const nodeIds = Object.keys(fig.nodes);
