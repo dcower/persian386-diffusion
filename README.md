@@ -1,3 +1,12 @@
+> [!IMPORTANT]
+> **This repository has moved to [`dcower/anachronisms`](https://github.com/dcower/anachronisms)!**
+>
+> - **Live Interactive Demo:** [https://dcower.com/anachronisms/386/image-gen/](https://dcower.com/anachronisms/386/image-gen/)
+> - **Updated Source & Binaries:** [https://github.com/dcower/anachronisms/tree/main/386/image-gen](https://github.com/dcower/anachronisms/tree/main/386/image-gen)
+> - **All Retro-ML Exhibits:** [https://dcower.com/anachronisms/](https://dcower.com/anachronisms/)
+>
+> This standalone repo is kept only as a redirect for older links.
+
 # PERSIAN386 — Pure-Integer Image Generation for Intel 80386 / MS-DOS
 
 Twenty-seven pure-integer generative models across **four paradigms** — Pixel Diffusion / Rectified Flow, Latent DiT, Single-Pass R3GAN, and MaskGIT + VQGAN — built to generate 32×32 to 128×128 RGB portraits of Persian cats on an **Intel 80386 CPU** (zero 80387 FPU, zero floats, zero runtime `malloc`) under **MS-DOS with 8 MB RAM**.
